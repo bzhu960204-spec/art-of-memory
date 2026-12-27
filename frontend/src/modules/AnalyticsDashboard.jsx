@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { api } from '../api'
 import { moduleTypeInfo } from '../constants/modules'
+import { CardLabel } from '../components/PlayingCard'
 
 export default function AnalyticsDashboard() {
   const [summary, setSummary] = useState(null)
@@ -172,7 +173,9 @@ export default function AnalyticsDashboard() {
               {weakest.map((item, i) => (
                 <div key={item.id} className="flex items-center gap-3 px-3 py-2 bg-gray-800/50 rounded-lg">
                   <span className="text-red-400 font-bold w-6">{i + 1}</span>
-                  <span className="flex-1 text-gray-200 font-mono">{item.itemContent}</span>
+                  <span className="flex-1 text-gray-200 font-mono">
+                    {item.moduleType === 'CARD_CODE' ? <CardLabel cardKey={item.itemContent} /> : item.itemContent}
+                  </span>
                   <span className="text-xs px-2 py-0.5 bg-gray-700 rounded text-gray-400">
                     {moduleTypeInfo(item.moduleType).label}
                   </span>
@@ -206,6 +209,14 @@ export default function AnalyticsDashboard() {
                           {(data.bestResponseMs / 1000).toFixed(1)}s
                         </span>
                         <span className="text-gray-500 text-xs ml-1">最快响应</span>
+                      </div>
+                    )}
+                    {data.bestCompetitionScore != null && (
+                      <div>
+                        <span className="text-yellow-400 font-bold text-lg">
+                          {data.bestCompetitionScore}
+                        </span>
+                        <span className="text-gray-500 text-xs ml-1">比赛最高分</span>
                       </div>
                     )}
                     <div>

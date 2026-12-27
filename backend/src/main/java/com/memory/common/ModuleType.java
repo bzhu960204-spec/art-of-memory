@@ -16,9 +16,14 @@ public enum ModuleType {
     NAMES("人脸名字"),
     TEXT("文章段落"),
     BINARY("二进制"),
-    DATES("历史日期");
+    DATES("历史日期"),
+    SPOKEN("听记数字"),
+    IMAGES("抽象图形"),
+    CARD_CODE("扑克编码"),
+    BINARY_CODE("二进制编码");
 
-    // Order must stay stable so that past dates keep resolving to the same module
+    // Order must stay stable so that past dates keep resolving to the same module (do not add modules here either:
+    // the module of a date is picked by day-of-year modulo the list size)
     private static final List<ModuleType> DAILY_CHALLENGE_ROTATION = List.of(NUMBERS, WORDS, CARDS, PAO, OBJECT);
 
     private final String displayName;

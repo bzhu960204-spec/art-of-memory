@@ -20,8 +20,10 @@ public class WordController {
         this.wordService = wordService;
     }
 
+    /** {@code mixed}: competition style list (mostly concrete nouns, some abstract nouns and verbs). */
     @GetMapping("/random")
-    public Result<List<String>> getRandomWords(@RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
-        return Result.success(wordService.getRandomWords(limit));
+    public Result<List<String>> getRandomWords(@RequestParam(defaultValue = "20") @Min(1) @Max(300) int limit,
+                                               @RequestParam(defaultValue = "false") boolean mixed) {
+        return Result.success(wordService.getRandomWords(limit, mixed));
     }
 }

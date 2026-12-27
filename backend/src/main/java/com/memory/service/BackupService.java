@@ -1,5 +1,6 @@
 package com.memory.service;
 
+import com.memory.entity.HistoryEvent;
 import com.memory.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,12 +25,15 @@ public class BackupService {
     private final StreakRecordRepository streaks;
     private final DailyChallengeRepository dailyChallenges;
     private final PalaceImageRepository palaceImages;
+    private final HistoryEventRepository historyEvents;
+    private final CardCodeRepository cardCodes;
 
     public BackupService(TrainRecordRepository trainRecords, WrongItemRepository wrongItems,
                          ObjectCodeRepository objectCodes, PaoCodeRepository paoCodes, WordRepository words,
                          SrsCardRepository srsCards, AchievementRepository achievements,
                          StreakRecordRepository streaks, DailyChallengeRepository dailyChallenges,
-                         PalaceImageRepository palaceImages) {
+                         PalaceImageRepository palaceImages, HistoryEventRepository historyEvents,
+                         CardCodeRepository cardCodes) {
         this.trainRecords = trainRecords;
         this.wrongItems = wrongItems;
         this.objectCodes = objectCodes;
@@ -40,6 +44,8 @@ public class BackupService {
         this.streaks = streaks;
         this.dailyChallenges = dailyChallenges;
         this.palaceImages = palaceImages;
+        this.historyEvents = historyEvents;
+        this.cardCodes = cardCodes;
     }
 
     @Transactional(readOnly = true)
@@ -51,12 +57,17 @@ public class BackupService {
         data.put("wrongItems", wrongItems.findAll());
         data.put("objectCodes", objectCodes.findAllByOrderByNumberStringAsc());
         data.put("paoCodes", paoCodes.findAll());
+        data.put("cardCodes", cardCodes.findAll());
         data.put("words", words.findAll());
         data.put("srsCards", srsCards.findAll());
         data.put("achievements", achievements.findAll());
         data.put("streak", streaks.findFirstByOrderByIdAsc().orElse(null));
         data.put("dailyChallenges", dailyChallenges.findAll());
         data.put("palaceImages", palaceImages.findAll());
+        // The bank itself can be re-synced; only the user's flags on it are personal data
+        data.put("historyEventFlags", historyEvents.findByStatusNot(HistoryEvent.Status.ACTIVE).stream()
+                .map(e -> Map.of("wikidataId", e.getWikidataId(), "title", e.getTitle(), "status", e.getStatus().name()))
+                .toList());
         return data;
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,13 +80,20 @@ public class AnalyticsService {
 
     /** Personal bests over all time, keyed by module type. */
     public Map<String, ModuleBest> bests() {
+        Map<String, Object[]> competition = new HashMap<>();
+        for (Object[] row : trainRecordRepository.getCompetitionBestsByModule()) {
+            competition.put((String) row[0], row);
+        }
         Map<String, ModuleBest> result = new LinkedHashMap<>();
         for (Object[] row : trainRecordRepository.getBestsByModule()) {
+            Object[] comp = competition.get((String) row[0]);
             result.put((String) row[0], new ModuleBest(
                     toDouble(row[1]),
                     row[2] != null ? ((Number) row[2]).intValue() : 0,
                     ((Number) row[3]).longValue(),
-                    row[4] != null ? ((Number) row[4]).longValue() : 0));
+                    row[4] != null ? ((Number) row[4]).longValue() : 0,
+                    comp != null ? ((Number) comp[1]).intValue() : null,
+                    comp != null ? ((Number) comp[2]).longValue() : 0));
         }
         return result;
     }

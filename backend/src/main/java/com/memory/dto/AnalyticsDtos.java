@@ -19,6 +19,8 @@ public final class AnalyticsDtos {
     public record Summary(List<ModuleStats> modules, long totalSessions, Map<String, Long> heatmap) {
     }
 
-    public record ModuleBest(double bestAccuracy, int bestResponseMs, long totalSessions, long totalItems) {
+    /** bestCompetitionScore is null when the module has no scored competition session yet. */
+    public record ModuleBest(double bestAccuracy, int bestResponseMs, long totalSessions, long totalItems,
+                             Integer bestCompetitionScore, long competitionSessions) {
     }
 }

@@ -30,6 +30,10 @@ public interface TrainRecordRepository extends JpaRepository<TrainRecord, Long> 
     @Query("SELECT r.moduleType, MAX(r.accuracyRate), MIN(r.avgResponseMs), COUNT(r), SUM(r.totalItems) FROM TrainRecord r GROUP BY r.moduleType")
     List<Object[]> getBestsByModule();
 
+    /** Rows of [moduleType, max score, count] over scored competition sessions. */
+    @Query("SELECT r.moduleType, MAX(r.score), COUNT(r) FROM TrainRecord r WHERE r.mode = 'COMPETITION' AND r.score IS NOT NULL GROUP BY r.moduleType")
+    List<Object[]> getCompetitionBestsByModule();
+
     @Query("SELECT r.createdTime FROM TrainRecord r WHERE r.createdTime >= :since")
     List<LocalDateTime> findCreatedTimesSince(@Param("since") LocalDateTime since);
 

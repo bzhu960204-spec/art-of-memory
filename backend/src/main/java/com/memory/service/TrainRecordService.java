@@ -1,5 +1,6 @@
 package com.memory.service;
 
+import com.memory.common.TrainMode;
 import com.memory.dto.TrainRecordRequest;
 import com.memory.entity.TrainRecord;
 import com.memory.repository.TrainRecordRepository;
@@ -37,6 +38,8 @@ public class TrainRecordService {
         record.setAccuracyRate(Math.max(0, Math.min(1, request.accuracyRate())));
         record.setAvgResponseMs(request.avgResponseMs());
         record.setTotalItems(request.totalItems());
+        record.setMode((request.mode() != null ? request.mode() : TrainMode.PRACTICE).name());
+        record.setScore(request.score());
         TrainRecord saved = trainRecordRepository.save(record);
 
         LocalDate today = LocalDate.now();

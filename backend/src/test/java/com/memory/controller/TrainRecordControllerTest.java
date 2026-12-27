@@ -35,7 +35,31 @@ class TrainRecordControllerTest {
                         {"moduleType":"WORDS","durationSeconds":30,"accuracyRate":0.8,"avgResponseMs":null,"totalItems":20}
                         """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.moduleType").value("WORDS"));
+                .andExpect(jsonPath("$.data.moduleType").value("WORDS"))
+                .andExpect(jsonPath("$.data.mode").value("PRACTICE"))
+                .andExpect(jsonPath("$.data.score").doesNotExist());
+    }
+
+    @Test
+    void savesCompetitionModeAndScore() throws Exception {
+        mvc.perform(post("/api/records/save").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"moduleType":"BINARY","durationSeconds":300,"accuracyRate":0.9,"totalItems":600,"mode":"COMPETITION","score":540}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("COMPETITION"))
+                .andExpect(jsonPath("$.data.score").value(540));
+    }
+
+    @Test
+    void rejectsUnknownModeAndNegativeScore() throws Exception {
+        mvc.perform(post("/api/records/save").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"moduleType":"BINARY","durationSeconds":1,"accuracyRate":1,"totalItems":1,"mode":"CHEAT"}
+                        """))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/records/save").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"moduleType":"BINARY","durationSeconds":1,"accuracyRate":1,"totalItems":1,"score":-5}
+                        """))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

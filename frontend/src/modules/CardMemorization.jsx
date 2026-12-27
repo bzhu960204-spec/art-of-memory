@@ -1,279 +1,295 @@
-import { useState, useEffect, useRef } from 'react'
-import { api } from '../api'
+import { useEffect, useState } from 'react'
+import { usePersistentState } from '../hooks/usePersistentState'
+import { useTrainingSession, PHASES, TRAIN_MODES } from '../hooks/useTrainingSession'
+import { ModeToggle, OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
+import { CardLabel, PlayingCard } from '../components/PlayingCard'
+import { CARD_CODES } from '../constants/codeSystems'
+import { CARD_KEYS, SUITS, dealDecks } from '../utils/cards'
+import { scoreCards } from '../utils/scoring'
 
-const STATES = { LOADING: 'LOADING', MEMORIZE: 'MEMORIZE', RECALL: 'RECALL', RESULTS: 'RESULTS' }
+// WMC speed cards: one deck, at most 5 min to memorize (the memorization time is recorded), 5 min to recall
+const COMPETITION = { count: 52, memorizeSeconds: 300, recallSeconds: 300 }
+const COUNT_OPTIONS = [
+  { value: 13, label: '13张' },
+  { value: 26, label: '26张' },
+  { value: 52, label: '1副' },
+  { value: 104, label: '2副' },
+  { value: 208, label: '4副' },
+]
+const TIME_OPTIONS = [120, 300, 600, 1800, 3600]
 
-function getCardColor(suit) {
-  return suit === '♥' || suit === '♦' ? 'suit-red' : 'suit-black'
+/** Splits every deck into groups of size cards; a group never spans two decks. */
+function groupDecks(decks, size) {
+  return decks.flatMap((deck, d) => {
+    const groups = []
+    for (let i = 0; i < deck.length; i += size) groups.push({ deck: d, start: i, cards: deck.slice(i, i + size) })
+    return groups
+  })
 }
 
-function CardDisplay({ card, size = 'normal', highlighted, dimmed, onClick }) {
-  const sizeClasses = size === 'small' ? 'w-12 h-16 text-xs' : 'w-24 h-36 text-lg'
-  return (
-    <div
-      onClick={onClick}
-      className={`${sizeClasses} rounded-lg border-2 flex flex-col items-center justify-center font-bold cursor-pointer transition-all select-none
-        ${highlighted === 'correct' ? 'border-green-500 bg-green-900/30' : ''}
-        ${highlighted === 'wrong' ? 'border-red-500 bg-red-900/30' : ''}
-        ${!highlighted ? 'border-gray-600 bg-gray-900 hover:border-cyan-500 hover:bg-gray-800' : ''}
-        ${dimmed ? 'opacity-30 pointer-events-none' : ''}
-      `}
-    >
-      <span className={getCardColor(card.suit)}>{card.suit}</span>
-      <span className={`${getCardColor(card.suit)} ${size === 'small' ? 'text-sm' : 'text-2xl'} font-bold`}>{card.rank}</span>
-    </div>
-  )
+function minutesLabel(seconds) {
+  return `${seconds / 60}分钟`
 }
 
 export default function CardMemorization() {
-  const [state, setState] = useState(STATES.LOADING)
-  const [deck, setDeck] = useState([])
-  const [currentCardIndex, setCurrentCardIndex] = useState(0)
-  const [startTime, setStartTime] = useState(0)
-  const [elapsed, setElapsed] = useState(0)
-  const [userSequence, setUserSequence] = useState([])
-  const [results, setResults] = useState(null)
-  const timerRef = useRef(null)
+  const [config, setConfig] = usePersistentState('cards.config', { mode: TRAIN_MODES.PRACTICE, count: 52, group: 1, memorizeTime: 300 })
+  const [decks, setDecks] = useState([])
+  const [groupIndex, setGroupIndex] = useState(0)
+  const [answers, setAnswers] = useState([])
+  const [recallDeck, setRecallDeck] = useState(0)
+  const [images, setImages] = useState({})
+  const [reviewState, setReviewState] = useState('idle')
+  const session = useTrainingSession({ moduleType: 'CARDS', onRecallTimeout: () => submit() })
+  const isCompetition = config.mode === TRAIN_MODES.COMPETITION
+  const group = config.group
+  const groups = groupDecks(decks, group)
 
-  const loadDeck = async () => {
-    setState(STATES.LOADING)
-    try {
-      const data = await api.getCardsShuffle()
-      setDeck(data)
-      setCurrentCardIndex(0)
-      setUserSequence([])
-      setResults(null)
-      setState(STATES.MEMORIZE)
-      const now = performance.now()
-      setStartTime(now)
-      setElapsed(now)
-      timerRef.current = requestAnimationFrame(function tick() {
-        setElapsed(performance.now())
-        timerRef.current = requestAnimationFrame(tick)
-      })
-    } catch (e) {
-      console.error('Failed to load deck:', e)
-    }
+  const start = () => {
+    const dealt = dealDecks(isCompetition ? COMPETITION.count : config.count)
+    setDecks(dealt)
+    setAnswers(dealt.map(() => []))
+    setGroupIndex(0)
+    setRecallDeck(0)
+    setReviewState('idle')
+    // Card images are only needed for the results; a failure just hides them
+    CARD_CODES.load()
+      .then(codes => setImages(Object.fromEntries(codes.map(c => [c.key, c.name]))))
+      .catch(() => setImages({}))
+    session.start(isCompetition
+      ? { memorizeSeconds: COMPETITION.memorizeSeconds, recallSeconds: COMPETITION.recallSeconds, mode: config.mode }
+      : { memorizeSeconds: config.memorizeTime, mode: config.mode })
   }
 
-  useEffect(() => { loadDeck() }, [])
+  const step = (delta) => setGroupIndex(i => Math.min(Math.max(0, i + delta), Math.max(0, groups.length - 1)))
 
   useEffect(() => {
-    if (state !== STATES.MEMORIZE) return
+    if (session.phase !== PHASES.MEMORIZE) return
     const handleKeyDown = (e) => {
-      if (e.key === 'ArrowRight') {
-        setCurrentCardIndex(prev => {
-          if (prev + 1 >= deck.length) return prev
-          return prev + 1
-        })
-      } else if (e.key === 'ArrowLeft') {
-        setCurrentCardIndex(prev => Math.max(0, prev - 1))
-      }
+      if (e.key === 'ArrowRight') step(1)
+      else if (e.key === 'ArrowLeft') step(-1)
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [state, deck.length])
+  })
 
-  const finishMemorize = () => {
-    cancelAnimationFrame(timerRef.current)
-    setState(STATES.RECALL)
-  }
+  const place = (key) => setAnswers(prev => prev.map((deck, i) =>
+    i === recallDeck && deck.length < decks[i].length && !deck.includes(key) ? [...deck, key] : deck))
+  const remove = (index) => setAnswers(prev => prev.map((deck, i) =>
+    i === recallDeck ? deck.filter((_, k) => k !== index) : deck))
 
-  const addToSequence = (card) => {
-    if (userSequence.find(c => c.id === card.id)) return
-    setUserSequence([...userSequence, card])
-  }
-
-  const removeFromSequence = (index) => {
-    const newSeq = [...userSequence]
-    newSeq.splice(index, 1)
-    setUserSequence(newSeq)
-  }
-
-  const submitResults = () => {
-    let correctCount = 0
-    const comparison = deck.map((card, i) => {
-      const userCard = userSequence[i]
-      const isCorrect = userCard && userCard.id === card.id
-      if (isCorrect) correctCount++
-      return { index: i, original: card, user: userCard || null, isCorrect }
+  const submit = () => {
+    const speed = session.mode === TRAIN_MODES.COMPETITION
+    const graded = scoreCards(decks, answers, { speed })
+    session.finish({
+      accuracyRate: graded.totalCards > 0 ? graded.correctCards / graded.totalCards : 0,
+      totalItems: graded.totalCards,
+      score: graded.score,
+      graded,
+      decks,
+      answers,
     })
-
-    const totalSeconds = Math.round((elapsed - startTime) / 1000)
-    const accuracyRate = correctCount / deck.length
-    const stats = { comparison, correctCount, total: deck.length, accuracyRate, totalSeconds }
-    setResults(stats)
-    setState(STATES.RESULTS)
-
-    api.saveRecord({
-      moduleType: 'CARDS',
-      durationSeconds: totalSeconds,
-      accuracyRate,
-      avgResponseMs: null,
-      totalItems: deck.length,
-    }).catch(console.error)
   }
 
-  const reset = () => {
-    cancelAnimationFrame(timerRef.current)
-    loadDeck()
+  const addMissedToReview = async (missed) => {
+    setReviewState('saving')
+    try {
+      await CARD_CODES.postReview(missed.map(key => ({ key, rating: 3, responseMs: 0 })))
+      await CARD_CODES.postWeights(missed.map(key => ({ key, delta: 3 })))
+      setReviewState('done')
+    } catch {
+      setReviewState('idle')
+    }
   }
 
-  useEffect(() => {
-    return () => { if (timerRef.current) cancelAnimationFrame(timerRef.current) }
-  }, [])
-
-  const elapsedSeconds = state === STATES.MEMORIZE ? Math.round((elapsed - startTime) / 1000) : 0
-  const minutes = Math.floor(elapsedSeconds / 60)
-  const seconds = elapsedSeconds % 60
-
-  if (state === STATES.LOADING) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-cyan-400 text-xl animate-pulse">发牌中...</div>
-      </div>
-    )
-  }
-
-  if (state === STATES.MEMORIZE) {
-    const card = deck[currentCardIndex]
+  if (session.phase === PHASES.CONFIG) {
     return (
       <div className="flex flex-col items-center justify-center h-full p-8">
-        <div className="flex justify-between w-full max-w-md mb-8 text-sm">
-          <span className="text-gray-400">第 <span className="text-cyan-400 font-bold">{currentCardIndex + 1}</span> / 52 张</span>
-          <span className="font-mono text-cyan-400 text-lg">{String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}</span>
+        <h2 className="text-3xl font-bold text-cyan-400 mb-2">扑克记忆</h2>
+        <p className="text-gray-400 mb-8">按顺序记住洗乱的牌，回忆时从牌堆中依次选出</p>
+
+        <div className="bg-gray-900 rounded-xl p-8 border border-gray-800 w-full max-w-md space-y-6">
+          <ModeToggle mode={config.mode} onChange={mode => setConfig(c => ({ ...c, mode }))} />
+          {isCompetition ? (
+            <div className="text-sm text-gray-400 bg-gray-800/60 rounded-lg p-4 space-y-1">
+              <p>快速扑克：1 副牌，最多记忆 5 分钟（记完可提前结束，记录用时），回忆 5 分钟。</p>
+              <p>得分为从第一张开始、遇到第一个错误之前答对的张数；全对时比较记忆用时。</p>
+            </div>
+          ) : (
+            <>
+              <OptionGroup label="张数" value={config.count} onChange={count => setConfig(c => ({ ...c, count }))} options={COUNT_OPTIONS} />
+              <OptionGroup label="记忆时间" value={config.memorizeTime} onChange={t => setConfig(c => ({ ...c, memorizeTime: t }))}
+                options={TIME_OPTIONS.map(t => ({ value: t, label: minutesLabel(t) }))} />
+            </>
+          )}
+          <OptionGroup label="每次显示" value={group} onChange={g => setConfig(c => ({ ...c, group: g }))}
+            options={[1, 2, 3].map(n => ({ value: n, label: `${n}张` }))} />
+          <p className="text-xs text-gray-500">
+            每次显示 2 或 3 张，对应“一个地点桩放 2 / 3 张牌”的记法。多副牌时按副计分：整副全对得满分，错 1 张得一半。
+          </p>
+          <PrimaryButton onClick={start} className="w-full text-lg">开始训练</PrimaryButton>
         </div>
-
-        <div className="w-full max-w-md bg-gray-800 rounded-full h-2 mb-12">
-          <div className="bg-cyan-500 h-2 rounded-full transition-all" style={{ width: `${((currentCardIndex + 1) / 52) * 100}%` }}></div>
-        </div>
-
-        {/* Card Display */}
-        <div className="w-40 h-56 rounded-2xl border-4 border-gray-600 bg-gray-900 flex flex-col items-center justify-center mb-8 shadow-2xl">
-          <span className={`text-5xl ${getCardColor(card.suit)}`}>{card.suit}</span>
-          <span className={`text-6xl font-bold mt-2 ${getCardColor(card.suit)}`}>{card.rank}</span>
-        </div>
-
-        <div className="flex gap-4 mb-4">
-          <button onClick={() => setCurrentCardIndex(Math.max(0, currentCardIndex - 1))}
-            className="px-6 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-white transition-colors" disabled={currentCardIndex === 0}>
-            ← 上一张
-          </button>
-          <button onClick={() => setCurrentCardIndex(Math.min(51, currentCardIndex + 1))}
-            className="px-6 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-white transition-colors" disabled={currentCardIndex >= 51}>
-            下一张 →
-          </button>
-        </div>
-
-        <button onClick={finishMemorize} className="mt-4 px-8 py-3 bg-cyan-600 hover:bg-cyan-500 rounded-lg text-white font-bold transition-colors">
-          记完了，开始复盘
-        </button>
-
-        <p className="text-gray-500 text-sm mt-4">使用 ← → 方向键切牌</p>
       </div>
     )
   }
 
-  if (state === STATES.RECALL) {
-    const usedIds = new Set(userSequence.map(c => c.id))
+  if (session.phase === PHASES.MEMORIZE) {
+    const current = groups[groupIndex]
+    const total = decks.reduce((sum, d) => sum + d.length, 0)
+    const deckOffset = decks.slice(0, current.deck).reduce((sum, d) => sum + d.length, 0)
+    const first = deckOffset + current.start + 1
+    const last = first + current.cards.length - 1
     return (
-      <div className="flex flex-col h-full p-6 overflow-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold text-cyan-400">复盘：还原牌序</h2>
-          <div className="flex items-center gap-4">
-            <span className="text-gray-400 text-sm">已放置: {userSequence.length}/52</span>
-            <button onClick={submitResults} disabled={userSequence.length === 0}
-              className="px-6 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:bg-gray-700 disabled:text-gray-500 rounded-lg text-white font-medium transition-colors">
-              比对结果
-            </button>
-          </div>
+      <div className="flex flex-col items-center h-full p-8">
+        <div className="w-full max-w-2xl">
+          <PhaseHeader title="记忆阶段" remaining={session.memorizeRemaining} actionLabel="记完了" onAction={session.enterRecall} />
+        </div>
+        <div className="flex justify-between w-full max-w-md mb-2 text-sm text-gray-400">
+          <span>
+            第 <span className="text-cyan-400 font-bold">{first}{last > first ? `–${last}` : ''}</span> / {total} 张
+          </span>
+          {decks.length > 1 && <span>第 {current.deck + 1} / {decks.length} 副</span>}
+        </div>
+        <div className="w-full max-w-md bg-gray-800 rounded-full h-2 mb-10">
+          <div className="bg-cyan-500 h-2 rounded-full transition-all" style={{ width: `${(last / total) * 100}%` }} />
         </div>
 
-        {/* User sequence slots */}
-        <div className="mb-6">
-          <p className="text-sm text-gray-400 mb-2">你的牌序 (点击已放置的牌可移除):</p>
-          <div className="flex flex-wrap gap-1 min-h-[80px] bg-gray-900/50 rounded-xl p-3 border border-gray-800">
-            {userSequence.map((card, i) => (
-              <div key={i} className="relative">
-                <span className="absolute -top-1 -left-1 text-[10px] bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center text-gray-300">{i + 1}</span>
-                <CardDisplay card={card} size="small" onClick={() => removeFromSequence(i)} />
-              </div>
+        <div className="flex flex-wrap justify-center gap-4 mb-8" aria-label="当前的牌">
+          {current.cards.map((key, i) => (
+            <PlayingCard key={`${groupIndex}-${i}`} cardKey={key} size={group >= 3 ? 'md' : 'lg'} className="border-4 rounded-2xl shadow-2xl" />
+          ))}
+        </div>
+        <div className="flex gap-4 mb-4">
+          <button onClick={() => step(-1)} disabled={groupIndex === 0}
+            className="px-6 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-40 rounded-lg text-white transition-colors">
+            ← 上一组
+          </button>
+          <button onClick={() => step(1)} disabled={groupIndex >= groups.length - 1}
+            className="px-6 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-40 rounded-lg text-white transition-colors">
+            下一组 →
+          </button>
+        </div>
+        <p className="text-gray-500 text-sm">使用 ← → 方向键切牌</p>
+      </div>
+    )
+  }
+
+  if (session.phase === PHASES.RECALL) {
+    const deck = decks[recallDeck]
+    const answer = answers[recallDeck]
+    const used = new Set(answer)
+    return (
+      <div className="flex flex-col h-full p-6 overflow-auto">
+        <PhaseHeader title="回忆阶段 - 按顺序选牌" remaining={session.recallRemaining} actionLabel="提交答案" onAction={submit} />
+
+        {decks.length > 1 && (
+          <div className="flex gap-2 mb-4">
+            {decks.map((d, i) => (
+              <button key={i} onClick={() => setRecallDeck(i)}
+                className={`px-4 py-1.5 rounded-lg text-sm ${i === recallDeck ? 'bg-cyan-700 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+                第 {i + 1} 副 · {answers[i].length}/{d.length}
+              </button>
             ))}
-            {userSequence.length < 52 && (
+          </div>
+        )}
+
+        <div className="mb-6">
+          <p className="text-sm text-gray-400 mb-2">你的牌序（已放置 {answer.length}/{deck.length}，点击已放置的牌可以移除）：</p>
+          <div className="flex flex-wrap gap-1 min-h-[80px] bg-gray-900/50 rounded-xl p-3 border border-gray-800">
+            {answer.map((key, i) => (
+              <button key={key} onClick={() => remove(i)} className="relative" aria-label={`移除第 ${i + 1} 张`}>
+                <span className="absolute -top-1 -left-1 text-[10px] bg-gray-700 rounded-full w-4 h-4 flex items-center justify-center text-gray-300">{i + 1}</span>
+                <PlayingCard cardKey={key} size="sm" className="hover:border-red-500" />
+              </button>
+            ))}
+            {answer.length < deck.length && (
               <div className="w-12 h-16 rounded-lg border-2 border-dashed border-gray-700 flex items-center justify-center text-gray-600 text-xs">
-                {userSequence.length + 1}
+                {answer.length + 1}
               </div>
             )}
           </div>
         </div>
 
-        {/* Available cards pool */}
         <div>
-          <p className="text-sm text-gray-400 mb-2">待选牌堆 (点击添加到序列末尾):</p>
-          <div className="grid grid-cols-13 gap-1">
-            {['♠', '♥', '♦', '♣'].map(suit => (
-              <div key={suit} className="flex flex-wrap gap-1 mb-2">
-                {deck.filter(c => c.suit === suit).map(card => (
-                  <CardDisplay
-                    key={card.id}
-                    card={card}
-                    size="small"
-                    dimmed={usedIds.has(card.id)}
-                    onClick={() => addToSequence(card)}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
+          <p className="text-sm text-gray-400 mb-2">牌堆（点击添加到末尾）：</p>
+          {SUITS.map(suit => (
+            <div key={suit.letter} className="flex flex-wrap gap-1 mb-2">
+              {CARD_KEYS.filter(k => k[0] === suit.letter).map(key => (
+                <button key={key} onClick={() => place(key)} disabled={used.has(key)} aria-label={`选择 ${key}`}
+                  className="disabled:opacity-30">
+                  <PlayingCard cardKey={key} size="sm" className="hover:border-cyan-500" />
+                </button>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     )
   }
 
-  if (state === STATES.RESULTS && results) {
+  const { result } = session
+  if (session.phase === PHASES.RESULTS && result) {
+    const { graded } = result
+    const competition = result.mode === TRAIN_MODES.COMPETITION
+    const perfect = graded.correctCards === graded.totalCards
     return (
-      <div className="flex flex-col items-center h-full p-8 overflow-auto">
-        <h2 className="text-2xl font-bold text-cyan-400 mb-4">扑克记忆结果</h2>
+      <div className="flex flex-col items-center h-full p-6 overflow-auto">
+        <h2 className="text-2xl font-bold text-cyan-400 mb-4">扑克记忆结果{competition ? '（快速扑克）' : ''}</h2>
+        <StatCards items={[
+          { label: competition ? '得分（首错前张数）' : '得分（按副计分）', value: result.score, color: 'text-yellow-400' },
+          { label: '正确/总数', value: `${graded.correctCards}/${graded.totalCards}`, color: 'text-blue-400' },
+          { label: '正确率', value: `${Math.round(result.accuracyRate * 100)}%`, color: 'text-green-400' },
+          { label: perfect ? '全对 · 记忆用时' : '记忆用时', value: `${result.memorizeSeconds}s`, color: perfect ? 'text-green-300' : 'text-gray-200' },
+        ]} />
 
-        <div className="flex gap-6 mb-8">
-          <div className="bg-gray-900 rounded-xl p-4 text-center border border-gray-800">
-            <div className="text-3xl font-bold text-green-400">{Math.round(results.accuracyRate * 100)}%</div>
-            <div className="text-gray-400 text-sm mt-1">正确率</div>
+        {graded.missed.length > 0 && (
+          <div className="flex items-center gap-3 mb-6">
+            <span className="text-sm text-gray-400">错了 {graded.missed.length} 张牌</span>
+            <button onClick={() => addMissedToReview(graded.missed)} disabled={reviewState !== 'idle'}
+              className="px-4 py-2 bg-orange-700 hover:bg-orange-600 disabled:bg-gray-700 disabled:text-gray-400 rounded-lg text-white text-sm font-medium transition-colors">
+              {reviewState === 'done' ? '已加入扑克编码复习 ✓' : reviewState === 'saving' ? '保存中...' : '错牌加入扑克编码复习'}
+            </button>
           </div>
-          <div className="bg-gray-900 rounded-xl p-4 text-center border border-gray-800">
-            <div className="text-3xl font-bold text-blue-400">{results.correctCount}/{results.total}</div>
-            <div className="text-gray-400 text-sm mt-1">正确/总数</div>
-          </div>
-          <div className="bg-gray-900 rounded-xl p-4 text-center border border-gray-800">
-            <div className="text-3xl font-bold text-yellow-400">{results.totalSeconds}s</div>
-            <div className="text-gray-400 text-sm mt-1">记忆耗时</div>
-          </div>
-        </div>
+        )}
 
-        <div className="w-full max-w-4xl">
-          <div className="grid grid-cols-1 gap-1">
-            {results.comparison.map((item, i) => (
-              <div key={i} className={`flex items-center gap-3 px-3 py-1 rounded ${item.isCorrect ? 'bg-green-900/20' : 'bg-red-900/20'}`}>
-                <span className="text-gray-500 font-mono w-6 text-right text-sm">{i + 1}</span>
-                <div className="flex items-center gap-2 w-24">
-                  {item.user ? (
-                    <span className={`font-bold ${getCardColor(item.user.suit)} ${item.isCorrect ? '' : 'line-through'}`}>
-                      {item.user.suit}{item.user.rank}
-                    </span>
-                  ) : <span className="text-gray-600">(空)</span>}
-                </div>
-                {!item.isCorrect && (
-                  <span className="text-gray-400 text-sm">→ <span className={`font-bold ${getCardColor(item.original.suit)}`}>{item.original.suit}{item.original.rank}</span></span>
+        <div className="w-full max-w-3xl space-y-6 mb-8">
+          {result.decks.map((deck, d) => {
+            const length = graded.decks[d].length
+            if (length === 0 && competition) return null
+            return (
+              <div key={d}>
+                {result.decks.length > 1 && (
+                  <h3 className="text-sm text-gray-400 mb-2">第 {d + 1} 副 · 得分 {graded.decks[d].score}</h3>
                 )}
-                <span className="ml-auto">{item.isCorrect ? '✓' : '✗'}</span>
+                <div className="grid grid-cols-1 gap-1">
+                  {deck.map((key, i) => {
+                    const given = result.answers[d][i]
+                    const correct = given === key
+                    // Cards after the last one written were not attempted: not scored as misses, shown neutral
+                    const skipped = i >= length
+                    return (
+                      <div key={i} className={`flex items-center gap-3 px-3 py-1 rounded ${correct ? 'bg-green-900/20' : skipped ? 'bg-gray-900/60' : 'bg-red-900/20'}`}>
+                        <span className="text-gray-500 font-mono w-8 text-right text-sm">{i + 1}</span>
+                        <span className="w-12">
+                          {given ? <CardLabel cardKey={given} className={correct ? '' : 'line-through'} /> : <span className="text-gray-600">{skipped ? '未作答' : '(空)'}</span>}
+                        </span>
+                        {!correct && (
+                          <span className="text-gray-400 text-sm flex-1 min-w-0 truncate">
+                            → <CardLabel cardKey={key} />
+                            {images[key] && <span className="ml-2 text-orange-300">{images[key]}</span>}
+                            {given && images[given] && <span className="ml-2 text-gray-500">（你写的是 {images[given]}）</span>}
+                          </span>
+                        )}
+                        <span className={`ml-auto ${skipped ? 'text-gray-600' : ''}`}>{correct ? '✓' : skipped ? '–' : '✗'}</span>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
-            ))}
-          </div>
+            )
+          })}
         </div>
 
-        <button onClick={reset} className="mt-8 px-8 py-3 bg-cyan-600 hover:bg-cyan-500 rounded-lg text-white font-bold transition-colors">
-          重新开始
-        </button>
+        <PrimaryButton onClick={session.reset}>重新开始</PrimaryButton>
       </div>
     )
   }

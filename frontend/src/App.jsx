@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { onApiError } from './api'
-import { NAV_ITEMS } from './constants/modules'
+import { VISIBLE_NAV_ITEMS } from './constants/modules'
 import { useHashRoute } from './hooks/useHashRoute'
 
 const PAGES = {
@@ -8,13 +8,19 @@ const PAGES = {
   pao: lazy(() => import('./modules/PaoTrainer')),
   object: lazy(() => import('./modules/ObjectTrainer')),
   'object/config': lazy(() => import('./modules/ObjectCrud')),
+  cardCode: lazy(() => import('./modules/CardCodeTrainer')),
+  'cardCode/config': lazy(() => import('./modules/CardCodeCrud')),
+  binaryCode: lazy(() => import('./modules/BinaryCodeTrainer')),
   words: lazy(() => import('./modules/WordsRecall')),
   cards: lazy(() => import('./modules/CardMemorization')),
-  numbers: lazy(() => import('./modules/SpeedNumbers')),
+  numbers: lazy(() => import('./modules/NumbersTrainer')),
   numMemory: lazy(() => import('./modules/NumberMemory')),
+  spoken: lazy(() => import('./modules/SpokenNumbers')),
+  images: lazy(() => import('./modules/AbstractImages')),
   names: lazy(() => import('./modules/NamesAndFaces')),
   textMemory: lazy(() => import('./modules/TextMemory')),
-  binary: lazy(() => import('./modules/BinaryDatesTrainer')),
+  binary: lazy(() => import('./modules/BinaryDigits')),
+  dates: lazy(() => import('./modules/DatesTrainer')),
   palace: lazy(() => import('./modules/PalaceGallery')),
   challenge: lazy(() => import('./modules/ChallengeAchievements')),
 }
@@ -60,7 +66,7 @@ export default function App() {
           <p className="text-xs text-gray-500 mt-1">Lightning Memory Master</p>
         </div>
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-          {NAV_ITEMS.map((m) => (
+          {VISIBLE_NAV_ITEMS.map((m) => (
             <div key={m.id}>
               <button
                 onClick={() => navigate(m.id)}
@@ -75,11 +81,11 @@ export default function App() {
                 <span className="text-sm font-medium">{m.name}</span>
               </button>
 
-              {/* Object 模块的子导航 */}
-              {m.id === 'object' && activeModule === 'object' && (
+              {/* 编码模块的子导航：训练 / 配置编码 */}
+              {m.hasConfig && activeModule === m.id && (
                 <div className="flex mt-1 ml-4 gap-1">
                   <button
-                    onClick={() => navigate('object')}
+                    onClick={() => navigate(m.id)}
                     className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${
                       !subView
                         ? 'bg-cyan-800/50 text-cyan-300'
@@ -89,7 +95,7 @@ export default function App() {
                     训练
                   </button>
                   <button
-                    onClick={() => navigate('object/config')}
+                    onClick={() => navigate(`${m.id}/config`)}
                     className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${
                       subView === 'config'
                         ? 'bg-cyan-800/50 text-cyan-300'

@@ -50,7 +50,7 @@ export const api = {
   // Full data export (download link, not a JSON request)
   backupExportUrl: `${API_BASE}/backup/export`,
   postPaoReview: (items) => request('/pao/review', { method: 'POST', body: JSON.stringify(items) }),
-  getWordsRandom: (limit = 20) => request(`/words/random?limit=${limit}`),
+  getWordsRandom: (limit = 20, mixed = false) => request(`/words/random?limit=${limit}&mixed=${mixed}`),
   getCardsShuffle: () => request('/cards/shuffle'),
   saveRecord: (record) => request('/records/save', { method: 'POST', body: JSON.stringify(record) }, '训练成绩保存失败'),
   getRecords: (module) => request(`/records/list${module ? `?module=${module}` : ''}`),
@@ -61,6 +61,12 @@ export const api = {
   postObjectWeightsReset: () => request('/objects/weights/reset', { method: 'POST', body: '[]' }),
   postObjectReview: (items) => request('/objects/review', { method: 'POST', body: JSON.stringify(items) }),
   postObjectImport: (items) => request('/objects/import', { method: 'POST', body: JSON.stringify(items) }),
+  // Card codes (52 playing cards → images)
+  getCardCodeAll: () => request('/card-codes/all'),
+  putCardCode: (key, body) => request(`/card-codes/${key}`, { method: 'PUT', body: JSON.stringify(body) }),
+  postCardCodeWeights: (updates) => request('/card-codes/weights', { method: 'POST', body: JSON.stringify(updates) }),
+  postCardCodeReview: (items) => request('/card-codes/review', { method: 'POST', body: JSON.stringify(items) }, '复习进度保存失败'),
+  postCardCodeImport: (items) => request('/card-codes/import', { method: 'POST', body: JSON.stringify(items) }),
   // Palace images
   getPalaceList: () => request('/palaces/list'),
   uploadPalaceImage: (formData) => request('/palaces/upload', { method: 'POST', body: formData }, '上传失败'),
@@ -75,4 +81,18 @@ export const api = {
   getChallengeHistory: () => request('/challenge/daily/history'),
   getStreak: () => request('/challenge/streak'),
   getAchievements: () => request('/challenge/achievements'),
+  // History question bank (important real events)
+  getHistoryStats: () => request('/history/stats'),
+  getHistoryRound: ({ count, scope, category, exactDay }) => request(`/history/round?${new URLSearchParams({
+    count, scope, exactDay, ...(category ? { category } : {}),
+  })}`),
+  getHistoryDue: (limit = 20) => request(`/history/due?limit=${limit}`),
+  postHistoryAnswers: (answers) => request('/history/answers', { method: 'POST', body: JSON.stringify(answers) }, '复习进度保存失败'),
+  putHistoryStatus: (wikidataId, status) => request(`/history/events/${wikidataId}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  startHistorySync: () => request('/history/sync', { method: 'POST' }, '同步失败'),
+  getHistorySyncStatus: () => request('/history/sync/status'),
+  // Network proxy for syncing from Wikimedia
+  getProxySettings: () => request('/settings/proxy'),
+  putProxySettings: (body) => request('/settings/proxy', { method: 'PUT', body: JSON.stringify(body) }, '代理设置保存失败'),
+  testProxySettings: (body) => request('/settings/proxy/test', { method: 'POST', body: JSON.stringify(body) }, '代理测试失败'),
 };

@@ -74,6 +74,7 @@ Write-Host "  Backend   : http://localhost:$BackendPort" -ForegroundColor Green
 Write-Host "  Frontend  : http://localhost:$FrontendPort" -ForegroundColor Green
 Write-Host "  H2 Console: http://localhost:$BackendPort/h2-console" -ForegroundColor DarkGray
 Write-Host "  Data dir  : $(if ($env:APP_DATA_DIR) { $env:APP_DATA_DIR } else { Join-Path $backendDir 'data' })" -ForegroundColor DarkGray
+Write-Host "  HTTP proxy: $(if ($env:APP_HTTP_PROXY) { $env:APP_HTTP_PROXY } else { '(none, configure it under 网络代理 on the history page, or set APP_HTTP_PROXY)' })" -ForegroundColor DarkGray
 Write-Host ""
 
 # --- Start backend ---

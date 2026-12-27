@@ -6,6 +6,9 @@ app:
   # Override with the APP_DATA_DIR environment variable to avoid depending on the working directory.
   data-dir: ${APP_DATA_DIR:./data}
   palace-upload-dir: ${app.data-dir}/palaces
+  # Default HTTP proxy for syncing the history question bank from Wikimedia, e.g. http://127.0.0.1:7890.
+  # Only used until a proxy is saved on the history page; when blank the system proxy is used.
+  http-proxy: ${APP_HTTP_PROXY:}
 
 spring:
   servlet:

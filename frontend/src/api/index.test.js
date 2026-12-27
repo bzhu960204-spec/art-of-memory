@@ -14,7 +14,7 @@ describe('api client', () => {
     mockFetch(async () => ({ json: async () => ({ code: 200, msg: 'success', data: ['飞盘'] }) }))
 
     await expect(api.getWordsRandom(1)).resolves.toEqual(['飞盘'])
-    expect(fetch).toHaveBeenCalledWith('/api/words/random?limit=1', expect.any(Object))
+    expect(fetch).toHaveBeenCalledWith('/api/words/random?limit=1&mixed=false', expect.any(Object))
   })
 
   it('sends JSON bodies for POST requests', async () => {

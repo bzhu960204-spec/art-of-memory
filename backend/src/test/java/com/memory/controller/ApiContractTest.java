@@ -64,6 +64,22 @@ class ApiContractTest {
     }
 
     @Test
+    void competitionBestsOnlyCountScoredCompetitionSessions() throws Exception {
+        TrainRecord practice = competition("BINARY", null, 999);
+        practice.setMode("PRACTICE");
+        recordRepository.save(practice);
+        recordRepository.save(competition("BINARY", "COMPETITION", 120));
+        recordRepository.save(competition("BINARY", "COMPETITION", 300));
+
+        mvc.perform(get("/api/analytics/bests"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.BINARY.totalSessions").value(3))
+                .andExpect(jsonPath("$.data.BINARY.bestCompetitionScore").value(300))
+                .andExpect(jsonPath("$.data.BINARY.competitionSessions").value(2))
+                .andExpect(jsonPath("$.data.PAO.bestCompetitionScore").doesNotExist());
+    }
+
+    @Test
     void summaryKeepsResponseShape() throws Exception {
         mvc.perform(get("/api/analytics/summary?days=7"))
                 .andExpect(status().isOk())
@@ -102,7 +118,7 @@ class ApiContractTest {
         mvc.perform(get("/api/analytics/weakest?limit=1000")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/analytics/summary?days=abc")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/pao/random?limit=0")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/words/random?limit=101")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/words/random?limit=301")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/records/list?limit=500")).andExpect(status().isBadRequest());
     }
 
@@ -150,6 +166,26 @@ class ApiContractTest {
     }
 
     @Test
+    void cardCodeEndpointsValidateInput() throws Exception {
+        mvc.perform(put("/api/card-codes/X1").contentType(MediaType.APPLICATION_JSON).content("{\"imageName\":\"x\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/card-codes/SA").contentType(MediaType.APPLICATION_JSON).content("{\"imageName\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/card-codes/review").contentType(MediaType.APPLICATION_JSON).content("""
+                        [{"cardKey":"S1","rating":3,"responseMs":0}]
+                        """))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/card-codes/H10").contentType(MediaType.APPLICATION_JSON).content("{\"imageName\":\"火箭\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.cardKey").value("H10"))
+                .andExpect(jsonPath("$.data.imageName").value("火箭"));
+        mvc.perform(get("/api/card-codes/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(52))
+                .andExpect(jsonPath("$.data[0].cardKey").value("SA"));
+    }
+
+    @Test
     void errorResponsesDoNotLeakInternalDetails() throws Exception {
         mvc.perform(post("/api/records/save").contentType(MediaType.APPLICATION_JSON).content("not json"))
                 .andExpect(status().isBadRequest())
@@ -184,6 +220,7 @@ class ApiContractTest {
                 .andExpect(jsonPath("$.trainRecords.length()").value(4))
                 .andExpect(jsonPath("$.objectCodes.length()").value(100))
                 .andExpect(jsonPath("$.paoCodes.length()").value(100))
+                .andExpect(jsonPath("$.cardCodes.length()").value(52))
                 .andExpect(jsonPath("$.wrongItems").isArray())
                 .andExpect(jsonPath("$.srsCards").isArray())
                 .andExpect(jsonPath("$.achievements").isArray())
@@ -199,6 +236,17 @@ class ApiContractTest {
         r.setDurationSeconds(60);
         r.setTotalItems(items);
         recordRepository.save(r);
+    }
+
+    private static TrainRecord competition(String module, String mode, int score) {
+        TrainRecord r = new TrainRecord();
+        r.setModuleType(module);
+        r.setAccuracyRate(0.5);
+        r.setDurationSeconds(300);
+        r.setTotalItems(600);
+        r.setMode(mode);
+        r.setScore(score);
+        return r;
     }
 
     private void wrong(String module, String item, int count) {

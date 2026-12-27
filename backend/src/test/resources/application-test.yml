@@ -2,6 +2,8 @@
 app:
   data-dir: ${java.io.tmpdir}/art-of-memory-test
   palace-upload-dir: ${app.data-dir}/palaces
+  # Ignore any APP_HTTP_PROXY on the developer machine so proxy defaults are deterministic
+  http-proxy: ""
 
 spring:
   datasource:

@@ -25,6 +25,13 @@ public class TrainRecord {
     @Column(name = "total_items", nullable = false)
     private Integer totalItems;
 
+    /** {@link com.memory.common.TrainMode} name; null for records saved before modes existed (= practice). */
+    @Column(name = "train_mode", length = 20)
+    private String mode;
+
+    @Column(name = "score")
+    private Integer score;
+
     @Column(name = "created_time")
     private LocalDateTime createdTime;
 
@@ -47,6 +54,10 @@ public class TrainRecord {
     public void setAvgResponseMs(Integer avgResponseMs) { this.avgResponseMs = avgResponseMs; }
     public Integer getTotalItems() { return totalItems; }
     public void setTotalItems(Integer totalItems) { this.totalItems = totalItems; }
+    public String getMode() { return mode; }
+    public void setMode(String mode) { this.mode = mode; }
+    public Integer getScore() { return score; }
+    public void setScore(Integer score) { this.score = score; }
     public LocalDateTime getCreatedTime() { return createdTime; }
     public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
 }

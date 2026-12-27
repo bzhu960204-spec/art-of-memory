@@ -41,7 +41,12 @@ public class SrsService {
     public void recordReview(ModuleType module, List<ReviewItem> items, LocalDate today) {
         Map<String, Integer> firstRating = new LinkedHashMap<>();
         items.forEach(i -> firstRating.putIfAbsent(i.numberString(), i.rating()));
+        recordRatings(module, firstRating, today);
+    }
 
+    /** Schedules items by key; ratings use the same 1 (proficient) .. 3 (unknown) scale. */
+    @Transactional
+    public void recordRatings(ModuleType module, Map<String, Integer> firstRating, LocalDate today) {
         Map<String, SrsCard> existing = repository.findByModuleTypeAndItemKeyIn(module.name(), firstRating.keySet())
                 .stream().collect(Collectors.toMap(SrsCard::getItemKey, Function.identity()));
 
