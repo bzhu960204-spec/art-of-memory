@@ -47,6 +47,46 @@ function Get-NextAvailablePort {
   throw "Could not find an available port after checking $MaxSteps ports from $StartPort"
 }
 
+$MinJavaVersion = 17
+
+function Get-JdkMajorVersion {
+  param([string]$JdkHome)
+  if (-not $JdkHome -or -not (Test-Path (Join-Path $JdkHome 'bin\java.exe'))) { return 0 }
+  $releaseFile = Join-Path $JdkHome 'release'
+  if (-not (Test-Path $releaseFile)) { return 0 }
+  $line = Get-Content $releaseFile | Where-Object { $_ -match '^JAVA_VERSION="' } | Select-Object -First 1
+  if ($line -match '"(1\.)?(\d+)') { return [int]$Matches[2] }
+  return 0
+}
+
+function Resolve-JavaHome {
+  if ((Get-JdkMajorVersion $env:JAVA_HOME) -ge $MinJavaVersion) { return $env:JAVA_HOME }
+
+  $roots = @(
+    'C:\Program Files\Java', 'C:\Program Files\Eclipse Adoptium', 'C:\Program Files\Microsoft',
+    'C:\Program Files\Zulu', 'C:\Program Files\Amazon Corretto', 'C:\Program Files\Semeru',
+    (Join-Path $env:USERPROFILE '.jdks'), $env:USERPROFILE
+  )
+  $candidates = foreach ($root in $roots) {
+    if ($root -and (Test-Path $root)) {
+      Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(jdk|java|openjdk|temurin|zulu|corretto|microsoft|semeru)' }
+    }
+  }
+  $best = $candidates |
+    ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Major = Get-JdkMajorVersion $_.FullName } } |
+    Where-Object { $_.Major -ge $MinJavaVersion } |
+    Sort-Object Major -Descending | Select-Object -First 1
+  if ($best) { return $best.Path }
+  return $null
+}
+
+$javaHome = Resolve-JavaHome
+if (-not $javaHome) {
+  throw "JDK $MinJavaVersion or newer is required (current JAVA_HOME: '$env:JAVA_HOME'). Install JDK $MinJavaVersion+ and set JAVA_HOME."
+}
+$env:JAVA_HOME = $javaHome
+$env:PATH = "$(Join-Path $javaHome 'bin');$env:PATH"
+
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir  = Join-Path $scriptRoot 'backend'
 $frontendDir = Join-Path $scriptRoot 'frontend'
@@ -73,8 +113,9 @@ Write-Host "=== Lightning Memory Master - Dev Start ===" -ForegroundColor Cyan
 Write-Host "  Backend   : http://localhost:$BackendPort" -ForegroundColor Green
 Write-Host "  Frontend  : http://localhost:$FrontendPort" -ForegroundColor Green
 Write-Host "  H2 Console: http://localhost:$BackendPort/h2-console" -ForegroundColor DarkGray
+Write-Host "  JAVA_HOME : $javaHome" -ForegroundColor DarkGray
 Write-Host "  Data dir  : $(if ($env:APP_DATA_DIR) { $env:APP_DATA_DIR } else { Join-Path $backendDir 'data' })" -ForegroundColor DarkGray
-Write-Host "  HTTP proxy: $(if ($env:APP_HTTP_PROXY) { $env:APP_HTTP_PROXY } else { '(none, configure it under 网络代理 on the history page, or set APP_HTTP_PROXY)' })" -ForegroundColor DarkGray
+Write-Host "  HTTP proxy: $(if ($env:APP_HTTP_PROXY) { $env:APP_HTTP_PROXY } else { '(none, configure it on the history page network proxy settings, or set APP_HTTP_PROXY)' })" -ForegroundColor DarkGray
 Write-Host ""
 
 # --- Start backend ---
@@ -124,6 +165,9 @@ Write-Host "Both services started. Press Ctrl+C to stop." -ForegroundColor Cyan
 Write-Host "  To stop without Ctrl+C: .\stop-dev.ps1" -ForegroundColor DarkGray
 Write-Host ""
 
+$backendStopReported  = $false
+$frontendStopReported = $false
+
 try {
   while ($true) {
     $hadOutput = $false
@@ -141,11 +185,13 @@ try {
     $backendDone  = $backendJob.State  -in @('Completed', 'Failed', 'Stopped')
     $frontendDone = $frontendJob.State -in @('Completed', 'Failed', 'Stopped')
 
-    if ($backendDone -and -not $frontendDone) {
+    if ($backendDone -and -not $backendStopReported) {
+      $backendStopReported = $true
       Write-Host ""
       Write-Host "[!] Backend process stopped unexpectedly. Check output above." -ForegroundColor Red
     }
-    if ($frontendDone -and -not $backendDone) {
+    if ($frontendDone -and -not $frontendStopReported) {
+      $frontendStopReported = $true
       Write-Host ""
       Write-Host "[!] Frontend process stopped unexpectedly." -ForegroundColor Red
     }
