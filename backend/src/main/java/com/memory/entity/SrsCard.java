@@ -35,6 +35,19 @@ public class SrsCard {
     @Column(name = "last_reviewed")
     private LocalDateTime lastReviewed;
 
+    /** When the item was first learned; null for cards created before this column existed. */
+    @Column(name = "created_time")
+    private LocalDateTime createdTime;
+
+    /** The user already knew the item when meeting it in training (only used by history events). */
+    @Column(name = "known_before")
+    private Boolean knownBefore;
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdTime == null) createdTime = LocalDateTime.now();
+    }
+
     public SrsCard() {}
 
     public Long getId() { return id; }
@@ -52,4 +65,10 @@ public class SrsCard {
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public LocalDateTime getLastReviewed() { return lastReviewed; }
     public void setLastReviewed(LocalDateTime lastReviewed) { this.lastReviewed = lastReviewed; }
+    public LocalDateTime getCreatedTime() { return createdTime; }
+    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
+    public boolean isKnownBefore() { return Boolean.TRUE.equals(knownBefore); }
+    public void setKnownBefore(boolean knownBefore) { this.knownBefore = knownBefore; }
+    /** First-learned time, falling back to the last review for cards created before it was recorded. */
+    public LocalDateTime learnedTime() { return createdTime != null ? createdTime : lastReviewed; }
 }

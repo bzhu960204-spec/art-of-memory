@@ -89,6 +89,13 @@ export const api = {
   getHistoryDue: (limit = 20) => request(`/history/due?limit=${limit}`),
   postHistoryAnswers: (answers) => request('/history/answers', { method: 'POST', body: JSON.stringify(answers) }, '复习进度保存失败'),
   putHistoryStatus: (wikidataId, status) => request(`/history/events/${wikidataId}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  getHistoryLibrary: ({ filter, scope = 'ALL', q, page, size }) => request(`/history/events?${new URLSearchParams({
+    filter, scope, page, size, ...(q ? { q } : {}),
+  })}`),
+  deleteHistoryProgress: (wikidataId) => request(`/history/events/${wikidataId}/progress`, { method: 'DELETE' }, '重置学习进度失败'),
+  getHistoryRecent: ({ days, scope = 'ALL', includeKnown, wrongOnly, limit = 500 }) => request(`/history/recent?${new URLSearchParams({
+    days, scope, includeKnown, wrongOnly, limit,
+  })}`),
   startHistorySync: () => request('/history/sync', { method: 'POST' }, '同步失败'),
   getHistorySyncStatus: () => request('/history/sync/status'),
   // Network proxy for syncing from Wikimedia

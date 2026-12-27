@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatEventDate, formatYear, maskYears, parseMonthDayInput, parseYearInput } from './history'
+import { formatEventDate, formatYear, gradeChronologicalOrder, maskYears, moveItem, parseMonthDayInput, parseYearInput } from './history'
 
 describe('history date helpers', () => {
   it('formats AD and BC years and optional exact days', () => {
@@ -34,5 +34,20 @@ describe('history date helpers', () => {
     expect(parseMonthDayInput('7/07')).toEqual({ month: 7, day: 7 })
     expect(parseMonthDayInput('13-1')).toBeNull()
     expect(parseMonthDayInput('1001')).toBeNull()
+  })
+
+  it('grades a chronological ordering by position, accepting same-year events in either order', () => {
+    const e = (id, year) => ({ wikidataId: id, year })
+    expect(gradeChronologicalOrder([e('a', -221), e('b', 1911), e('c', 1949)])).toEqual([true, true, true])
+    expect(gradeChronologicalOrder([e('b', 1911), e('a', -221), e('c', 1949)])).toEqual([false, false, true])
+    expect(gradeChronologicalOrder([e('x', 1911), e('y', 1911), e('a', -221)])).toEqual([false, true, false])
+    expect(gradeChronologicalOrder([e('y', 1911), e('x', 1911)])).toEqual([true, true])
+  })
+
+  it('moves an item within a list', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
+    expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b'])
+    const list = ['a', 'b']
+    expect(moveItem(list, 0, -1)).toBe(list)
   })
 })

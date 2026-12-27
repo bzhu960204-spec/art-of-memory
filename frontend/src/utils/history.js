@@ -34,3 +34,26 @@ export function parseMonthDayInput(text) {
   if (month < 1 || month > 12 || day < 1 || day > 31) return null
   return { month, day }
 }
+
+/** Events sorted by year; events of the same year keep their relative order. */
+export function chronological(events) {
+  return [...events].sort((a, b) => a.year - b.year)
+}
+
+/**
+ * Grades a user's chronological ordering position by position. Only years are compared,
+ * so events of the same year may be placed in either order.
+ */
+export function gradeChronologicalOrder(events) {
+  const years = chronological(events).map(e => e.year)
+  return events.map((e, i) => e.year === years[i])
+}
+
+/** Returns a copy of `list` with the item at `from` moved to index `to`. */
+export function moveItem(list, from, to) {
+  if (to < 0 || to >= list.length || from === to) return list
+  const next = [...list]
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item)
+  return next
+}

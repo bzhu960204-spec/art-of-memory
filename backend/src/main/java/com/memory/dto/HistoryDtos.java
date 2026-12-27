@@ -4,6 +4,8 @@ import com.memory.entity.HistoryEvent;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /** Request / response types of the history question bank. */
@@ -44,5 +46,16 @@ public final class HistoryDtos {
     }
 
     public record StatusUpdate(@NotNull HistoryEvent.Status status) {
+    }
+
+    /** Filters of the event library. */
+    public enum LibraryFilter { ALL, LEARNED, DUE, UNIMPORTANT, WRONG }
+
+    /** An event in the library with its flag and learning progress; learnedAt / dueDate are null when not learned. */
+    public record LibraryItem(EventView event, HistoryEvent.Status status, LocalDateTime learnedAt, LocalDate dueDate,
+                              boolean knownBefore) {
+    }
+
+    public record LibraryPage(List<LibraryItem> items, long total, int page, int size) {
     }
 }

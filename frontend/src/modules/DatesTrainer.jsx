@@ -4,15 +4,34 @@ import { usePersistentState } from '../hooks/usePersistentState'
 import { useTrainingSession, PHASES } from '../hooks/useTrainingSession'
 import { OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
 import ProxySettings from '../components/ProxySettings'
+import EventLibrary from '../components/history/EventLibrary'
+import ChronologyBoard from '../components/history/ChronologyBoard'
 import { shuffle } from '../utils/random'
-import { formatEventDate, maskYears, parseMonthDayInput, parseYearInput } from '../utils/history'
+import { chronological, formatEventDate, gradeChronologicalOrder, maskYears, parseMonthDayInput, parseYearInput } from '../utils/history'
 
 const SCOPES = [
   { value: 'ALL', label: '全部' },
   { value: 'CHINA', label: '中国史' },
   { value: 'WORLD', label: '世界史' },
 ]
-const FLAG_LABELS = { UNIMPORTANT: '已标记为不重要', WRONG: '已标记为数据有误' }
+const PRACTICE_DAYS = [
+  { value: 1, label: '今天' },
+  { value: 3, label: '3天' },
+  { value: 7, label: '7天' },
+  { value: 14, label: '14天' },
+  { value: 30, label: '30天' },
+]
+const PURPOSES = [
+  { value: 'EXERCISE', label: '锻炼记忆（全部）' },
+  { value: 'LEARN', label: '针对学习（错题）' },
+]
+const QUIZ_TYPES = [
+  { value: 'YEAR', label: '写年份' },
+  { value: 'SORT', label: '时间排序' },
+]
+const RESULT_TITLES = { LEARN: '训练结果', REVIEW: '复习结果', PRACTICE: '巩固练习结果' }
+/** A chronology quiz needs at least two events to order. */
+const minEvents = (type) => (type === 'SORT' ? 2 : 1)
 
 function SyncPanel({ stats, sync, onSync }) {
   const running = sync?.running
@@ -50,22 +69,34 @@ function SyncPanel({ stats, sync, onSync }) {
   )
 }
 
+/** Flags an event as unimportant / wrong; clicking the active flag again removes it. */
 function FlagButtons({ id, flag, onFlag }) {
-  if (flag) return <span className="text-xs text-gray-500 shrink-0">{FLAG_LABELS[flag]}</span>
+  const button = (status, label) => (
+    <button onClick={() => onFlag(id, flag === status ? 'ACTIVE' : status)} aria-pressed={flag === status}
+      title={flag === status ? '再点一次取消标记' : undefined}
+      className={`text-xs px-2 py-1 rounded ${flag === status ? 'bg-amber-800 text-amber-100' : 'bg-gray-800 text-gray-400 hover:text-gray-200'}`}>
+      {flag === status ? `✓ ${label}` : label}
+    </button>
+  )
   return (
     <span className="flex gap-1 shrink-0">
-      <button onClick={() => onFlag(id, 'UNIMPORTANT')} className="text-xs px-2 py-1 rounded bg-gray-800 text-gray-400 hover:text-gray-200">不重要</button>
-      <button onClick={() => onFlag(id, 'WRONG')} className="text-xs px-2 py-1 rounded bg-gray-800 text-gray-400 hover:text-gray-200">数据有误</button>
+      {button('UNIMPORTANT', '不重要')}
+      {button('WRONG', '数据有误')}
     </span>
   )
 }
 
 export default function DatesTrainer() {
   const [config, setConfig] = usePersistentState('dates.v2.config', { scope: 'ALL', category: '', count: 10, memorizeTime: 120, exactDay: false })
+  const [practice, setPractice] = usePersistentState('dates.practice', { days: 7, scope: 'ALL', includeKnown: false, purpose: 'EXERCISE', type: 'YEAR', count: 0 })
   const [stats, setStats] = useState(null)
   const [sync, setSync] = useState(null)
   const [message, setMessage] = useState('')
   const [kind, setKind] = useState('LEARN')
+  const [quizType, setQuizType] = useState('YEAR')
+  const [isRetry, setIsRetry] = useState(false)
+  const [showLibrary, setShowLibrary] = useState(false)
+  const [recentCount, setRecentCount] = useState(null)
   const [events, setEvents] = useState([])
   const [order, setOrder] = useState([])
   const [known, setKnown] = useState(() => new Set())
@@ -95,16 +126,30 @@ export default function DatesTrainer() {
 
   const startSync = () => api.startHistorySync().then(setSync).catch(() => {})
 
-  const begin = (list, mode) => {
+  const recentQuery = { days: practice.days, scope: practice.scope, includeKnown: practice.includeKnown, wrongOnly: practice.purpose === 'LEARN' }
+  const atConfig = session.phase === PHASES.CONFIG && !showLibrary
+  useEffect(() => {
+    if (!atConfig) return
+    let cancelled = false
+    api.getHistoryRecent(recentQuery)
+      .then(list => { if (!cancelled) setRecentCount(list?.length ?? 0) })
+      .catch(() => {})
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recentQuery is rebuilt every render from these fields
+  }, [atConfig, recentQuery.days, recentQuery.scope, recentQuery.includeKnown, recentQuery.wrongOnly])
+
+  const begin = (list, mode, { type = 'YEAR', retry = false } = {}) => {
     setKind(mode)
+    setQuizType(type)
+    setIsRetry(retry)
     setEvents(list)
     setOrder(shuffle(list))
     setKnown(new Set())
     setAnswers({})
     setFlags({})
     setMessage('')
-    // Review has no memorize phase: the events were learned before
-    session.start({ memorizeSeconds: mode === 'REVIEW' ? 0 : config.memorizeTime })
+    // Only new events have a memorize phase: review and practice test events learned before
+    session.start({ memorizeSeconds: mode === 'LEARN' ? config.memorizeTime : 0 })
   }
 
   const startLearning = async () => {
@@ -135,6 +180,20 @@ export default function DatesTrainer() {
     }
   }
 
+  const startPractice = async () => {
+    try {
+      const recent = await api.getHistoryRecent(recentQuery)
+      if (recent.length < minEvents(practice.type)) {
+        setMessage(practice.type === 'SORT' ? '时间排序至少需要 2 个事件，请扩大时间范围。' : '这段时间内没有可练习的事件。')
+        setRecentCount(recent.length)
+        return
+      }
+      begin(practice.count > 0 ? shuffle(recent).slice(0, practice.count) : recent, 'PRACTICE', { type: practice.type })
+    } catch {
+      // api layer already shows the error
+    }
+  }
+
   const toggleKnown = (id) => setKnown(prev => {
     const next = new Set(prev)
     if (next.has(id)) next.delete(id)
@@ -148,20 +207,26 @@ export default function DatesTrainer() {
   const needDay = config.exactDay && kind === 'LEARN'
 
   const submit = () => {
-    const comparison = recallEvents.map(e => {
-      const answer = answers[e.wikidataId] ?? {}
-      const yearOk = parseYearInput(answer.year) === e.year
-      const md = parseMonthDayInput(answer.md)
-      const dayOk = !needDay || (md != null && md.month === e.month && md.day === e.day)
-      return { event: e, answer, isCorrect: yearOk && dayOk }
-    })
+    const comparison = quizType === 'SORT'
+      ? gradeChronologicalOrder(order).map((isCorrect, i) => ({ event: order[i], answer: { position: i }, isCorrect }))
+      : recallEvents.map(e => {
+        const answer = answers[e.wikidataId] ?? {}
+        const yearOk = parseYearInput(answer.year) === e.year
+        const md = parseMonthDayInput(answer.md)
+        const dayOk = !needDay || (md != null && md.month === e.month && md.day === e.day)
+        return { event: e, answer, isCorrect: yearOk && dayOk }
+      })
     const correct = comparison.filter(c => c.isCorrect).length
     const knownEvents = events.filter(e => known.has(e.wikidataId))
 
-    api.postHistoryAnswers([
-      ...comparison.map(c => ({ wikidataId: c.event.wikidataId, outcome: c.isCorrect ? 'CORRECT' : 'WRONG' })),
-      ...knownEvents.map(e => ({ wikidataId: e.wikidataId, outcome: 'KNOWN' })),
-    ]).catch(() => {})
+    // Exercise practice and retries of a practice never touch the review schedule
+    const schedules = kind !== 'PRACTICE' || (practice.purpose === 'LEARN' && !isRetry)
+    if (schedules) {
+      api.postHistoryAnswers([
+        ...comparison.map(c => ({ wikidataId: c.event.wikidataId, outcome: c.isCorrect ? 'CORRECT' : 'WRONG' })),
+        ...knownEvents.map(e => ({ wikidataId: e.wikidataId, outcome: 'KNOWN' })),
+      ]).catch(() => {})
+    }
 
     session.finish({
       accuracyRate: comparison.length > 0 ? correct / comparison.length : 1,
@@ -169,6 +234,7 @@ export default function DatesTrainer() {
       score: correct,
       comparison,
       knownEvents,
+      scheduled: schedules,
     })
   }
 
@@ -176,13 +242,23 @@ export default function DatesTrainer() {
     api.putHistoryStatus(id, status).then(() => setFlags(prev => ({ ...prev, [id]: status }))).catch(() => {})
   }
 
+  const retryWrong = () => {
+    const wrong = session.result.comparison.filter(c => !c.isCorrect).map(c => c.event)
+    begin(wrong, 'PRACTICE', { type: quizType, retry: true })
+  }
+
   const backToConfig = () => {
     session.reset()
     loadStats()
   }
 
+  if (session.phase === PHASES.CONFIG && showLibrary) {
+    return <EventLibrary onClose={() => { setShowLibrary(false); loadStats() }} />
+  }
+
   if (session.phase === PHASES.CONFIG) {
     const empty = !stats || stats.active === 0
+    const practiceReady = recentCount != null && recentCount >= minEvents(practice.type)
     return (
       <div className="h-full flex overflow-auto p-8">
         <div className="m-auto w-full max-w-lg">
@@ -220,6 +296,36 @@ export default function DatesTrainer() {
               </PrimaryButton>
             </div>
           </div>
+
+          <div className="bg-gray-900 rounded-xl p-6 border border-gray-800 space-y-5 mt-6">
+            <div>
+              <h3 className="text-lg font-bold text-cyan-300">巩固练习</h3>
+              <p className="text-xs text-gray-500 mt-1">打乱顺序测验最近学过的事件，趁还没忘记时巩固。</p>
+            </div>
+            <OptionGroup label="最近学过" value={practice.days} onChange={days => setPractice(p => ({ ...p, days }))} options={PRACTICE_DAYS} />
+            <OptionGroup label="范围" value={practice.scope} onChange={scope => setPractice(p => ({ ...p, scope }))} options={SCOPES} />
+            <OptionGroup label="目的" value={practice.purpose} onChange={purpose => setPractice(p => ({ ...p, purpose }))} options={PURPOSES} />
+            <p className="text-xs text-gray-500 -mt-3">
+              {practice.purpose === 'LEARN'
+                ? '只练上次答错的事件；答错的明天复习，答对的按间隔推后。'
+                : '练习全部事件，只为锻炼记忆，不影响复习计划。'}
+            </p>
+            <OptionGroup label="题型" value={practice.type} onChange={type => setPractice(p => ({ ...p, type }))} options={QUIZ_TYPES} />
+            <OptionGroup label="数量" value={practice.count} onChange={count => setPractice(p => ({ ...p, count }))}
+              options={[{ value: 0, label: '全部' }, { value: 10, label: '10个' }, { value: 20, label: '20个' }]} />
+            <OptionGroup label="已熟知的事件" value={practice.includeKnown} onChange={includeKnown => setPractice(p => ({ ...p, includeKnown }))}
+              options={[{ value: false, label: '不包含' }, { value: true, label: '包含' }]} />
+            <PrimaryButton onClick={startPractice} disabled={empty || !practiceReady}
+              className="w-full !bg-emerald-700 hover:!bg-emerald-600 disabled:!bg-gray-700">
+              开始巩固练习（{recentCount ?? 0}）
+            </PrimaryButton>
+          </div>
+
+          <div className="text-center mt-4">
+            <button onClick={() => setShowLibrary(true)} className="text-sm text-gray-400 hover:text-cyan-300">
+              📚 管理事件库（修改标记、重置学习进度）
+            </button>
+          </div>
         </div>
       </div>
     )
@@ -256,11 +362,27 @@ export default function DatesTrainer() {
     )
   }
 
+  if (session.phase === PHASES.RECALL && quizType === 'SORT') {
+    return (
+      <div className="flex flex-col items-center h-full p-6 overflow-auto">
+        <div className="w-full max-w-3xl">
+          <PhaseHeader title="时间排序 - 从早到晚排列事件" />
+          <div className="mb-6">
+            <ChronologyBoard events={order} onChange={setOrder} />
+          </div>
+          <div className="text-center">
+            <PrimaryButton onClick={submit}>提交答案</PrimaryButton>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (session.phase === PHASES.RECALL) {
     return (
       <div className="flex flex-col items-center h-full p-6 overflow-auto">
         <div className="w-full max-w-3xl">
-          <PhaseHeader title={kind === 'REVIEW' ? '复习 - 写出每个事件的年份' : '回忆阶段 - 写出每个事件的年份'} />
+          <PhaseHeader title={kind === 'LEARN' ? '回忆阶段 - 写出每个事件的年份' : `${kind === 'REVIEW' ? '复习' : '巩固练习'} - 写出每个事件的年份`} />
           <p className="text-xs text-gray-500 mb-3">公元前的年份写成“前221”或“-221”。{needDay ? '日期写成“10-1”。' : ''}</p>
           {recallEvents.length === 0 && <p className="text-gray-400 mb-4">所有事件都标记为已熟知。</p>}
           <div className="space-y-2 mb-6">
@@ -290,14 +412,18 @@ export default function DatesTrainer() {
   if (session.phase === PHASES.RESULTS && result) {
     return (
       <div className="flex flex-col items-center h-full p-6 overflow-auto">
-        <h2 className="text-2xl font-bold text-cyan-400 mb-4">{kind === 'REVIEW' ? '复习结果' : '训练结果'}</h2>
+        <h2 className="text-2xl font-bold text-cyan-400 mb-4">{RESULT_TITLES[kind]}</h2>
         <StatCards items={[
           { label: '正确率', value: `${Math.round(result.accuracyRate * 100)}%`, color: 'text-green-400' },
           { label: '正确/总数', value: `${result.score}/${result.totalItems}`, color: 'text-blue-400' },
-          { label: '已熟知', value: result.knownEvents.length, color: 'text-gray-300' },
-          ...(kind === 'LEARN' ? [{ label: '记忆用时', value: `${result.memorizeSeconds}s`, color: 'text-gray-200' }] : []),
+          ...(kind === 'LEARN' ? [
+            { label: '已熟知', value: result.knownEvents.length, color: 'text-gray-300' },
+            { label: '记忆用时', value: `${result.memorizeSeconds}s`, color: 'text-gray-200' },
+          ] : []),
         ]} />
-        <p className="text-xs text-gray-500 mb-4">答错的事件明天会出现在复习里；觉得某条事件不重要或数据有误，可以标记，以后不再出现。</p>
+        <p className="text-xs text-gray-500 mb-4">
+          {result.scheduled ? '答错的事件明天会出现在复习里' : '本次练习不影响复习计划'}；觉得某条事件不重要或数据有误，可以标记，以后不再出现（再点一次取消）。
+        </p>
 
         <div className="w-full max-w-3xl space-y-2 mb-8">
           {result.comparison.map(({ event: e, answer, isCorrect }) => (
@@ -307,7 +433,10 @@ export default function DatesTrainer() {
                 <div className="text-white">{e.title}</div>
                 <div className="text-sm">
                   <span className="text-gray-400">正确：</span><span className="text-white font-mono">{formatEventDate(e, needDay)}</span>
-                  {!isCorrect && (
+                  {!isCorrect && quizType === 'SORT' && (
+                    <span className="text-red-400 ml-3">你排在第 {answer.position + 1} 位</span>
+                  )}
+                  {!isCorrect && quizType !== 'SORT' && (
                     <span className="text-red-400 ml-3 font-mono">你：{[answer.year, needDay ? answer.md : null].filter(Boolean).join(' ') || '(空)'}</span>
                   )}
                 </div>
@@ -324,7 +453,29 @@ export default function DatesTrainer() {
           ))}
         </div>
 
-        <PrimaryButton onClick={backToConfig}>返回</PrimaryButton>
+        {quizType === 'SORT' && result.score < result.totalItems && (
+          <div className="w-full max-w-3xl mb-8">
+            <h3 className="text-sm text-gray-400 mb-2">正确顺序</h3>
+            <ol className="space-y-1">
+              {chronological(result.comparison.map(c => c.event)).map((e, i) => (
+                <li key={e.wikidataId} className="flex gap-4 px-4 py-2 rounded-lg bg-gray-900 text-sm">
+                  <span className="font-mono text-gray-500 w-6 text-right">{i + 1}</span>
+                  <span className="font-mono text-cyan-300 w-28 shrink-0">{formatEventDate(e, false)}</span>
+                  <span className="text-gray-200">{e.title}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          {kind === 'PRACTICE' && result.totalItems - result.score >= minEvents(quizType) && (
+            <PrimaryButton onClick={retryWrong} className="!bg-emerald-700 hover:!bg-emerald-600">
+              再练错题（{result.totalItems - result.score}）
+            </PrimaryButton>
+          )}
+          <PrimaryButton onClick={backToConfig}>返回</PrimaryButton>
+        </div>
       </div>
     )
   }

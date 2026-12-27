@@ -24,4 +24,8 @@ public interface SrsCardRepository extends JpaRepository<SrsCard, Long> {
 
     @Query("SELECT c.itemKey FROM SrsCard c WHERE c.moduleType = :module")
     Set<String> findItemKeysByModuleType(@Param("module") String moduleType);
+
+    List<SrsCard> findByModuleType(String moduleType);
+
+    long deleteByModuleTypeAndItemKey(String moduleType, String itemKey);
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { CARD_KEYS, dealDecks } from './utils/cards'
 
@@ -27,6 +27,17 @@ const responses = {
       { wikidataId: 'Q2', title: '赤壁之战', description: '三国时期的战役', year: 208, month: null, day: null, importance: 38, category: '战役', china: true },
       { wikidataId: 'Q3', title: '开国大典', description: null, year: 1949, month: 10, day: 1, importance: 300, category: '综合', china: true },
     ],
+  },
+  '/api/history/recent': [
+    { wikidataId: 'Q3', title: '开国大典', description: null, year: 1949, month: 10, day: 1, importance: 300, category: '综合', china: true },
+    { wikidataId: 'Q2', title: '赤壁之战', description: null, year: 208, month: null, day: null, importance: 38, category: '战役', china: true },
+  ],
+  '/api/history/events': {
+    total: 1, page: 0, size: 20,
+    items: [{
+      event: { wikidataId: 'Q4', title: '琐碎事件', description: null, year: 1890, month: null, day: null, importance: 5, category: '综合', china: false },
+      status: 'UNIMPORTANT', learnedAt: '2026-12-20T10:00:00', dueDate: '2026-12-28', knownBefore: true,
+    }],
   },
 }
 
@@ -137,6 +148,87 @@ describe('App', () => {
       { wikidataId: 'Q2', outcome: 'WRONG' },
       { wikidataId: 'Q3', outcome: 'KNOWN' },
     ]))
+  })
+
+  it('history practice: exercise mode quizzes recent events without scheduling, flags toggle, wrong ones can be retried', async () => {
+    localStorage.clear()
+    window.location.hash = '#/dates'
+    render(<App />)
+
+    fireEvent.click(await screen.findByText('开始巩固练习（2）'))
+    expect(fetch).toHaveBeenCalledWith('/api/history/recent?days=7&scope=ALL&includeKnown=false&wrongOnly=false&limit=500', expect.any(Object))
+    fireEvent.change(await screen.findByLabelText('开国大典 年份'), { target: { value: '1949' } })
+    fireEvent.change(screen.getByLabelText('赤壁之战 年份'), { target: { value: '209' } })
+    fireEvent.click(screen.getByText('提交答案'))
+
+    expect(await screen.findByText('巩固练习结果')).toBeInTheDocument()
+    expect(fetch.mock.calls.find(([url]) => url === '/api/history/answers')).toBeUndefined()
+
+    const flagCalls = () => fetch.mock.calls.filter(([url]) => url === '/api/history/events/Q2/status').map(([, o]) => JSON.parse(o.body).status)
+    const row = within(screen.getByText('赤壁之战').parentElement.parentElement)
+    fireEvent.click(row.getByText('不重要'))
+    fireEvent.click(await row.findByText('✓ 不重要'))
+    await waitFor(() => expect(flagCalls()).toEqual(['UNIMPORTANT', 'ACTIVE']))
+
+    fireEvent.click(screen.getByText('再练错题（1）'))
+    expect(await screen.findByLabelText('赤壁之战 年份')).toBeInTheDocument()
+    expect(screen.queryByLabelText('开国大典 年份')).not.toBeInTheDocument()
+  })
+
+  it('history practice: learning mode with chronology sorting schedules the outcomes', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    localStorage.clear()
+    window.location.hash = '#/dates'
+    render(<App />)
+
+    fireEvent.click(await screen.findByText('针对学习（错题）'))
+    fireEvent.click(screen.getByText('时间排序'))
+    fireEvent.click(screen.getAllByText('中国史')[1])
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('scope=CHINA&includeKnown=false&wrongOnly=true'), expect.any(Object)))
+    fireEvent.click(await screen.findByText('开始巩固练习（2）'))
+
+    expect(await screen.findByText('时间排序 - 从早到晚排列事件')).toBeInTheDocument()
+    // Shuffling keeps the order 开国大典, 赤壁之战; click to select, then click the target row to move it there
+    expect(screen.getAllByLabelText(/^下移/)[0]).toHaveAttribute('aria-label', '下移 开国大典')
+    fireEvent.click(screen.getByText('开国大典'))
+    expect(screen.getByText(/已选中“开国大典”/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('赤壁之战'))
+    expect(screen.getAllByLabelText(/^下移/)[0]).toHaveAttribute('aria-label', '下移 赤壁之战')
+    // With a row selected, ↑ / ↓ move it and Esc deselects
+    fireEvent.click(screen.getByText('开国大典'))
+    fireEvent.keyDown(window, { key: 'ArrowUp' })
+    expect(screen.getAllByLabelText(/^下移/)[0]).toHaveAttribute('aria-label', '下移 开国大典')
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByText(/已选中/)).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText(/^下移/)[0]).toHaveAttribute('aria-label', '下移 赤壁之战')
+    fireEvent.click(screen.getByText('提交答案'))
+
+    expect(await screen.findByText('2/2')).toBeInTheDocument()
+    const answers = JSON.parse(fetch.mock.calls.find(([url]) => url === '/api/history/answers')[1].body)
+    expect(answers).toEqual([{ wikidataId: 'Q2', outcome: 'CORRECT' }, { wikidataId: 'Q3', outcome: 'CORRECT' }])
+    vi.restoreAllMocks()
+  })
+
+  it('history event library: hidden events can be restored and learning progress reset', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    window.location.hash = '#/dates'
+    render(<App />)
+
+    fireEvent.click(await screen.findByText(/管理事件库/))
+    expect(await screen.findByText('琐碎事件')).toBeInTheDocument()
+    expect(screen.getByText(/学于 2026-12-20 · 下次复习 2026-12-28 · 已熟知/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('中国史'))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/history/events?filter=ALL&scope=CHINA'), expect.any(Object)))
+
+    fireEvent.click(screen.getByText('正常'))
+    fireEvent.click(screen.getByText('重置进度'))
+    await waitFor(() => {
+      const put = fetch.mock.calls.find(([url]) => url === '/api/history/events/Q4/status')
+      expect(JSON.parse(put[1].body)).toEqual({ status: 'ACTIVE' })
+      expect(fetch).toHaveBeenCalledWith('/api/history/events/Q4/progress', expect.objectContaining({ method: 'DELETE' }))
+    })
+    vi.restoreAllMocks()
   })
 
   it('saves a manual network proxy from the history sync panel', async () => {

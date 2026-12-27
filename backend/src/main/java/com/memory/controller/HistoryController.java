@@ -57,6 +57,30 @@ public class HistoryController {
         return Result.success(historyService.updateStatus(wikidataId, body.status()));
     }
 
+    @GetMapping("/events")
+    public Result<LibraryPage> library(@RequestParam(defaultValue = "ALL") LibraryFilter filter,
+                                       @RequestParam(defaultValue = "ALL") Scope scope,
+                                       @RequestParam(required = false) String q,
+                                       @RequestParam(defaultValue = "0") @Min(0) int page,
+                                       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return Result.success(historyService.library(filter, scope, q, page, size));
+    }
+
+    @DeleteMapping("/events/{wikidataId}/progress")
+    public Result<Void> resetProgress(@PathVariable @Pattern(regexp = "Q\\d+") String wikidataId) {
+        historyService.resetProgress(wikidataId);
+        return Result.success(null);
+    }
+
+    @GetMapping("/recent")
+    public Result<List<EventView>> recent(@RequestParam(defaultValue = "7") @Min(1) @Max(365) int days,
+                                          @RequestParam(defaultValue = "ALL") Scope scope,
+                                          @RequestParam(defaultValue = "false") boolean includeKnown,
+                                          @RequestParam(defaultValue = "false") boolean wrongOnly,
+                                          @RequestParam(defaultValue = "100") @Min(1) @Max(500) int limit) {
+        return Result.success(historyService.recent(days, scope, includeKnown, wrongOnly, limit));
+    }
+
     @PostMapping("/sync")
     public Result<HistoryEventSyncService.SyncStatus> sync() {
         return Result.success(syncService.start());

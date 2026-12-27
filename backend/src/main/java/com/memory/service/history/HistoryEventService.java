@@ -4,6 +4,7 @@ import com.memory.common.BusinessException;
 import com.memory.common.ModuleType;
 import com.memory.dto.HistoryDtos.*;
 import com.memory.entity.HistoryEvent;
+import com.memory.entity.SrsCard;
 import com.memory.repository.HistoryEventRepository;
 import com.memory.repository.SrsCardRepository;
 import com.memory.service.SrsService;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -49,11 +51,7 @@ public class HistoryEventService {
      */
     @Transactional(readOnly = true)
     public Round round(int count, Scope scope, String category, boolean exactDay) {
-        Predicate<HistoryEvent> filter = e -> switch (scope) {
-            case CHINA -> Boolean.TRUE.equals(e.getChina());
-            case WORLD -> !Boolean.TRUE.equals(e.getChina());
-            case ALL -> true;
-        };
+        Predicate<HistoryEvent> filter = inScope(scope);
         if (category != null && !category.isBlank()) filter = filter.and(e -> category.equals(e.getCategory()));
         if (exactDay) filter = filter.and(e -> e.getDay() != null);
 
@@ -83,6 +81,14 @@ public class HistoryEventService {
             }
         }
         return new Round(picked.stream().map(EventView::of).toList(), includesLearned);
+    }
+
+    static Predicate<HistoryEvent> inScope(Scope scope) {
+        return e -> switch (scope) {
+            case CHINA -> Boolean.TRUE.equals(e.getChina());
+            case WORLD -> !Boolean.TRUE.equals(e.getChina());
+            case ALL -> true;
+        };
     }
 
     /**
@@ -123,6 +129,80 @@ public class HistoryEventService {
                 .filter(a -> known.contains(a.wikidataId()))
                 .forEach(a -> ratings.putIfAbsent(a.wikidataId(), a.outcome() == Outcome.WRONG ? 3 : 1));
         if (!ratings.isEmpty()) srsService.recordRatings(MODULE, ratings, LocalDate.now());
+
+        // Remember which events were already known, so practice can leave them out; a wrong answer clears it
+        Map<String, Outcome> firstOutcome = new HashMap<>();
+        answers.forEach(a -> firstOutcome.putIfAbsent(a.wikidataId(), a.outcome()));
+        srsCards.findByModuleTypeAndItemKeyIn(MODULE.name(), ratings.keySet()).forEach(card -> {
+            Outcome outcome = firstOutcome.get(card.getItemKey());
+            if (outcome == Outcome.KNOWN) card.setKnownBefore(true);
+            else if (outcome == Outcome.WRONG) card.setKnownBefore(false);
+        });
+    }
+
+    /**
+     * Active events first learned within the last {@code days} days (today counts as day 1), most recent first.
+     * wrongOnly keeps events whose last answer was wrong (the review card was reset to 0 repetitions).
+     */
+    @Transactional(readOnly = true)
+    public List<EventView> recent(int days, Scope scope, boolean includeKnown, boolean wrongOnly, int limit) {
+        LocalDateTime since = LocalDate.now().minusDays(days - 1L).atStartOfDay();
+        List<SrsCard> cards = srsCards.findByModuleType(MODULE.name()).stream()
+                .filter(c -> c.learnedTime() != null && !c.learnedTime().isBefore(since))
+                .filter(c -> includeKnown || !c.isKnownBefore())
+                .filter(c -> !wrongOnly || c.getRepetitions() == 0)
+                .sorted(Comparator.comparing(SrsCard::learnedTime).reversed())
+                .toList();
+        Map<String, HistoryEvent> events = repository.findByWikidataIdIn(cards.stream().map(SrsCard::getItemKey).toList())
+                .stream().filter(e -> e.getStatus() == HistoryEvent.Status.ACTIVE).filter(inScope(scope))
+                .collect(Collectors.toMap(HistoryEvent::getWikidataId, Function.identity()));
+        return cards.stream().map(c -> events.get(c.getItemKey())).filter(Objects::nonNull)
+                .limit(limit).map(EventView::of).toList();
+    }
+
+    /** Browses the whole bank, including hidden events, so flags and learning progress can be corrected. */
+    @Transactional(readOnly = true)
+    public LibraryPage library(LibraryFilter filter, Scope scope, String query, int page, int size) {
+        Map<String, SrsCard> cards = srsCards.findByModuleType(MODULE.name()).stream()
+                .collect(Collectors.toMap(SrsCard::getItemKey, Function.identity()));
+        LocalDate today = LocalDate.now();
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+
+        Predicate<HistoryEvent> matches = switch (filter) {
+            case ALL -> e -> true;
+            case LEARNED -> e -> cards.containsKey(e.getWikidataId());
+            case DUE -> e -> e.getStatus() == HistoryEvent.Status.ACTIVE && cards.containsKey(e.getWikidataId())
+                    && !cards.get(e.getWikidataId()).getDueDate().isAfter(today);
+            case UNIMPORTANT -> e -> e.getStatus() == HistoryEvent.Status.UNIMPORTANT;
+            case WRONG -> e -> e.getStatus() == HistoryEvent.Status.WRONG;
+        };
+        matches = matches.and(inScope(scope));
+        if (!q.isEmpty()) {
+            matches = matches.and(e -> e.getTitle().toLowerCase(Locale.ROOT).contains(q)
+                    || (e.getDescription() != null && e.getDescription().toLowerCase(Locale.ROOT).contains(q))
+                    || String.valueOf(e.getYear()).equals(q));
+        }
+        Comparator<HistoryEvent> order = switch (filter) {
+            case LEARNED -> Comparator.comparing((HistoryEvent e) -> cards.get(e.getWikidataId()).learnedTime(),
+                    Comparator.nullsLast(Comparator.reverseOrder()));
+            case DUE -> Comparator.comparing((HistoryEvent e) -> cards.get(e.getWikidataId()).getDueDate());
+            default -> Comparator.comparingInt(HistoryEvent::getImportance).reversed();
+        };
+        List<HistoryEvent> all = repository.findAll().stream().filter(matches).sorted(order).toList();
+        List<LibraryItem> items = all.stream().skip((long) page * size).limit(size).map(e -> {
+            SrsCard card = cards.get(e.getWikidataId());
+            return card == null
+                    ? new LibraryItem(EventView.of(e), e.getStatus(), null, null, false)
+                    : new LibraryItem(EventView.of(e), e.getStatus(), card.learnedTime(), card.getDueDate(), card.isKnownBefore());
+        }).toList();
+        return new LibraryPage(items, all.size(), page, size);
+    }
+
+    /** Forgets the learning progress of an event, e.g. after marking it "already known" by mistake. */
+    @Transactional
+    public void resetProgress(String wikidataId) {
+        if (repository.findByWikidataId(wikidataId).isEmpty()) throw BusinessException.notFound("事件不存在: " + wikidataId);
+        srsCards.deleteByModuleTypeAndItemKey(MODULE.name(), wikidataId);
     }
 
     @Transactional
