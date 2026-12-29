@@ -41,9 +41,73 @@ export function MemorizeRows({ rows, group, rowAside, rowDetail }) {
 
 /**
  * One input per row. Only characters matching `allowed` (a single-character regex) are kept;
- * a full row or Enter moves to the next row.
+ * a full row or Enter moves to the next row. The phone app types on an on-screen keypad instead of the system
+ * keyboard, which would cover half the sheet (docs/mobile-app-design.md §6.4).
  */
 export function RecallRows({ answers, rowLength, allowed, onChange }) {
+  if (import.meta.env.VITE_TARGET === 'mobile') {
+    return <KeypadRecallRows answers={answers} rowLength={rowLength} allowed={allowed} onChange={onChange} />
+  }
+  return <InputRecallRows answers={answers} rowLength={rowLength} allowed={allowed} onChange={onChange} />
+}
+
+const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
+
+/** Tap a row to select it; digits fill it and move on to the next row once it is full. */
+export function KeypadRecallRows({ answers, rowLength, allowed, onChange }) {
+  const [row, setRow] = useState(0)
+  const keys = KEYPAD_DIGITS.filter(d => allowed.test(d))
+  const type = (digit) => {
+    const current = answers[row]
+    if (current.length >= rowLength) return
+    const value = current + digit
+    onChange(answers.map((a, k) => (k === row ? value : a)))
+    if (value.length === rowLength && row < answers.length - 1) setRow(row + 1)
+  }
+  const erase = () => {
+    if (answers[row].length === 0 && row > 0) {
+      setRow(row - 1)
+      return
+    }
+    onChange(answers.map((a, k) => (k === row ? a.slice(0, -1) : a)))
+  }
+  return (
+    <div className="pb-56">
+      <div className="space-y-1">
+        {answers.map((answer, i) => (
+          <button key={i} onClick={() => setRow(i)} aria-label={`第 ${i + 1} 行`} aria-pressed={i === row}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border text-left ${
+              i === row ? 'bg-cyan-900/30 border-cyan-600' : 'bg-gray-900 border-gray-800'}`}>
+            <span className="text-gray-500 font-mono w-6 text-right shrink-0">{i + 1}</span>
+            <span className="flex-1 min-w-0 font-mono text-lg tracking-[0.2em] text-white break-all" data-testid={`row-${i}`}>
+              {answer}{i === row && <span className="animate-pulse text-cyan-400">▏</span>}
+            </span>
+            <span className={`font-mono text-xs shrink-0 ${answer.length === rowLength ? 'text-green-400' : 'text-gray-500'}`}>
+              {answer.length}/{rowLength}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="fixed inset-x-0 bottom-0 bg-gray-900 border-t border-gray-800 p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] z-40"
+        role="group" aria-label="数字键盘">
+        <div className={`grid gap-2 ${keys.length > 2 ? 'grid-cols-5' : 'grid-cols-2'}`}>
+          {keys.map(d => (
+            <button key={d} onClick={() => type(d)} className="h-12 rounded-lg bg-gray-800 active:bg-gray-700 text-2xl font-mono text-white">
+              {d}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-2 mt-2">
+          <button onClick={() => setRow(Math.max(0, row - 1))} className="h-11 rounded-lg bg-gray-800 text-gray-300">上一行</button>
+          <button onClick={erase} aria-label="退格" className="h-11 rounded-lg bg-gray-800 text-gray-300 text-xl">⌫</button>
+          <button onClick={() => setRow(Math.min(answers.length - 1, row + 1))} className="h-11 rounded-lg bg-gray-800 text-gray-300">下一行</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function InputRecallRows({ answers, rowLength, allowed, onChange }) {
   const inputRefs = useRef([])
   const change = (i, raw) => {
     const value = [...raw].filter(ch => allowed.test(ch)).join('').slice(0, rowLength)

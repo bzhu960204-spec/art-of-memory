@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../api'
 
+const PHONE = import.meta.env.VITE_TARGET === 'mobile'
+
 export default function PalaceGallery() {
   const [images, setImages] = useState([])
   const [loading, setLoading] = useState(true)
@@ -129,12 +131,28 @@ export default function PalaceGallery() {
           <h2 className="text-xl font-bold text-cyan-400">记忆宫殿图库</h2>
           <p className="text-xs text-gray-500 mt-1">上传记忆宫殿场景图，随时回顾路径</p>
         </div>
-        <button
-          onClick={() => { setPendingFiles([]); setShowUploadModal(true) }}
-          className="px-5 py-2.5 bg-cyan-700 hover:bg-cyan-600 text-white text-sm rounded-lg transition-colors font-medium"
-        >
-          上传图片
-        </button>
+        <div className="flex gap-2">
+          {PHONE && (
+            <label className={`px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer ${
+              uploading ? 'bg-gray-800 text-gray-500' : 'bg-gray-800 text-gray-200 active:bg-gray-700'}`}>
+              📷 拍照
+              {/* The WebView opens the camera for a capture input; the photo is compressed before it is stored */}
+              <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="拍照添加图片"
+                disabled={uploading}
+                onChange={e => {
+                  const files = Array.from(e.target.files || [])
+                  e.target.value = ''
+                  handleUpload(files)
+                }} />
+            </label>
+          )}
+          <button
+            onClick={() => { setPendingFiles([]); setShowUploadModal(true) }}
+            className="px-5 py-2.5 bg-cyan-700 hover:bg-cyan-600 text-white text-sm rounded-lg transition-colors font-medium"
+          >
+            {PHONE ? '从相册选择' : '上传图片'}
+          </button>
+        </div>
       </div>
 
       {/* Upload Modal */}
@@ -231,7 +249,7 @@ export default function PalaceGallery() {
                 onClick={() => setLightbox(img)}
               >
                 <img
-                  src={`/api/palaces/image/${img.fileName}`}
+                  src={api.palaceImageUrl(img)}
                   alt={img.title}
                   className="w-full h-full object-cover transition-transform group-hover:scale-105"
                   loading="lazy"
@@ -262,7 +280,7 @@ export default function PalaceGallery() {
         >
           <div className="relative max-w-[90vw] max-h-[90vh] flex flex-col items-center" onClick={e => e.stopPropagation()}>
             <img
-              src={`/api/palaces/image/${lightbox.fileName}`}
+              src={api.palaceImageUrl(lightbox)}
               alt={lightbox.title}
               className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
             />

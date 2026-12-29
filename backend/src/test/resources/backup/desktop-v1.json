@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-12-20T10:00:00.123456",
+  "trainRecords": [
+    {"id": 7, "moduleType": "PAO", "durationSeconds": 60, "accuracyRate": 0.9, "avgResponseMs": 900, "totalItems": 20, "mode": "PRACTICE", "score": null, "createdTime": "2026-12-18T09:00:00.5"},
+    {"id": 8, "moduleType": "PAO", "durationSeconds": 50, "accuracyRate": 1.0, "avgResponseMs": 800, "totalItems": 20, "mode": "PRACTICE", "score": null, "createdTime": "2026-12-19T09:00:00"},
+    {"id": 9, "moduleType": "FUTURE_MODULE", "durationSeconds": 10, "accuracyRate": 1.0, "totalItems": 1, "createdTime": "2026-12-19T10:00:00"}
+  ],
+  "wrongItems": [
+    {"id": 1, "moduleType": "PAO", "itemContent": "12", "errorCount": 2, "lastFailedTime": "2026-12-19T09:00:00"}
+  ],
+  "paoCodes": [
+    {"id": 1, "numberString": "00", "person": "天文学家", "action": "观察", "object": "星星"}
+  ],
+  "objectCodes": [
+    {"id": 1, "numberString": "00", "objectName": "铃铛", "hint": "零零→líng líng→铃铛（bell）", "weight": 3}
+  ],
+  "cardCodes": [],
+  "words": [
+    {"id": 1, "word": "飞盘", "category": null},
+    {"id": 2, "word": "测试新词", "category": "CONCRETE"}
+  ],
+  "srsCards": [
+    {"id": 1, "moduleType": "PAO", "itemKey": "12", "easeFactor": 2.36, "intervalDays": 1, "repetitions": 0, "dueDate": "2026-12-20", "lastReviewed": "2026-12-19T09:00:00", "createdTime": "2026-12-10T09:00:00", "knownBefore": false},
+    {"id": 2, "moduleType": "KNOWLEDGE", "itemKey": "31", "easeFactor": 2.6, "intervalDays": 1, "repetitions": 1, "dueDate": "2026-12-21", "lastReviewed": "2026-12-20T08:00:00", "createdTime": "2026-12-20T08:00:00", "knownBefore": false},
+    {"id": 3, "moduleType": "KNOWLEDGE", "itemKey": "999", "easeFactor": 2.5, "intervalDays": 1, "repetitions": 1, "dueDate": "2026-12-21", "lastReviewed": "2026-12-20T08:00:00", "createdTime": "2026-12-20T08:00:00", "knownBefore": false}
+  ],
+  "achievements": [
+    {"id": 1, "achievementKey": "sessions_50", "progress": 40, "target": 50, "unlockedTime": null}
+  ],
+  "streak": {"id": 1, "lastTrainDate": "2026-12-19", "currentStreak": 5, "longestStreak": 9},
+  "dailyChallenges": [
+    {"id": 1, "challengeDate": "2026-12-19", "moduleType": "PAO", "seed": 20806, "bestAccuracy": 1.0, "bestTimeSeconds": 50, "attempts": 2}
+  ],
+  "palaceImages": [
+    {"id": 4, "title": "鞋柜", "fileName": "missing-file.png", "originalName": "x.png", "contentType": "image/png", "fileSize": 10, "createdTime": "2026-12-01T10:00:00"}
+  ],
+  "memoryPalaces": [
+    {"id": 3, "name": "我的家", "note": "从门口开始", "createdTime": "2026-12-01T10:00:00"}
+  ],
+  "palaceLoci": [
+    {"id": 11, "palaceId": 3, "position": 1, "name": "鞋柜", "note": null, "imageId": 4, "useCount": 2, "errorCount": 1},
+    {"id": 10, "palaceId": 3, "position": 0, "name": "门口", "note": null, "imageId": null, "useCount": 3, "errorCount": 0}
+  ],
+  "knowledgeDecks": [
+    {"id": 5, "name": "科技常识", "description": "示例", "topic": "TECH", "createdTime": "2026-12-01T10:00:00"}
+  ],
+  "knowledgeCards": [
+    {"id": 31, "deckId": 5, "question": "光速约是多少？", "answer": "约 30 万千米/秒", "note": null, "suspended": false, "createdTime": "2026-12-01T10:00:00"},
+    {"id": 32, "deckId": 77, "question": "没有卡组的卡片", "answer": "x", "note": null, "suspended": false, "createdTime": "2026-12-01T10:00:00"}
+  ],
+  "historyEventFlags": [
+    {"wikidataId": "Q1", "title": "不存在的事件", "status": "UNIMPORTANT", "topics": ["WORLD"]}
+  ]
+}

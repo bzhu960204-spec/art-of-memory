@@ -49,6 +49,31 @@ java -jar backend\target\lightning-memory-master-1.0.0.jar
 
 然后打开 `http://localhost:8080`。建议同时设置 `APP_DATA_DIR`（见下文），否则数据目录相对于当前工作目录。
 
+## 手机 App（Android）
+
+用 Capacitor 打包同一套前端，数据存放在手机本地 SQLite，完全离线运行，所有训练模块都可以在手机上使用（历史题库在电脑端同步后导入）。设计、里程碑（M0–M6 已完成）和待真机验证的事项见 [docs/mobile-app-design.md](docs/mobile-app-design.md)。
+
+**手机端特有的功能**
+- 「今日」页：各模块的待复习数、⚡ 快速练习（混合所有模块的到期复习，可以滑动评分）、今日挑战和连续天数。
+- 回忆时使用屏幕数字键盘和花色选牌面板；训练中屏幕常亮，按返回键会先确认。
+- 「我的 → 复习提醒与训练反馈」：每日复习提醒（通知中显示当天待复习数）、振动、倒计时提示音、每周自动备份到「文档/ArtOfMemory」。
+- 记忆宫殿图库支持拍照。
+
+**电脑和手机之间传数据**（「我的 → 导入 / 导出」；导入都是先预览再合并，不会删除数据，导入前自动保存快照）
+- 电脑 → 手机：「训练仪表盘 → ⬇ 导出数据」（完整备份，含历史题库）；只更新题库用「⬇ 导出历史题库」；带图片的记忆宫殿用「⬇ 导出记忆宫殿」。
+- 手机 → 电脑：「导出完整备份」/「导出记忆宫殿（含图片）」，在电脑端「⬆ 导入数据」中导入。
+- 在微信、文件管理器里对备份文件选择「用闪电记忆打开」，会直接进入导入预览。
+
+**构建与安装**（需要 Node.js 24+、Android Studio（含 Android SDK）；在仓库根目录执行）
+
+```powershell
+.\build-apk.cmd -Install           # 构建调试版并安装到 USB 连接的手机（APK 也复制到 release\）
+.\build-apk.cmd -Release           # 签名的正式版；第一次会创建签名密钥，请备份密钥和 frontend\android\keystore.properties
+cd frontend; npm run dev:mobile    # 在浏览器预览手机版（sql.js 模拟本地数据库，数据存在 IndexedDB），无需后端
+```
+
+调试版和正式版的签名不同，不能互相覆盖安装：换用另一种之前，先导出备份再卸载。修改后端种子数据（`data.sql`、`seed/words-zh.txt`）后，运行 `npm run seed:mobile` 同步手机端种子。
+
 ---
 
 ## 项目结构
@@ -56,7 +81,8 @@ java -jar backend\target\lightning-memory-master-1.0.0.jar
 ```text
 backend/    Spring Boot 后端（controller → service → repository，dto 为请求/响应类型）
 frontend/   React 前端（modules/ 各训练模块，hooks/ 通用 Hook，constants/ 模块元数据，api/ 请求封装）
-docs/       文档，包括优化清单 optimization-plan.md
+            api/remote.js 走后端 HTTP，api/local/ 是手机端的本地 SQLite 实现；mobile/ 手机端外壳；android/ 原生工程
+docs/       文档，包括优化清单 optimization-plan.md、手机 App 设计 mobile-app-design.md
 ```
 
 API 文档（Swagger UI）：后端启动后访问 `http://localhost:8080/swagger-ui/index.html`。
@@ -67,7 +93,9 @@ API 文档（Swagger UI）：后端启动后访问 `http://localhost:8080/swagge
 
 - H2 数据库与记忆宫殿上传图片都保存在 **数据目录** 中，默认是 `backend/data/`。
 - 可通过环境变量 `APP_DATA_DIR` 指定其他目录（建议使用绝对路径），例如：`$env:APP_DATA_DIR = "D:\memory-data"`。
-- 数据目录 **不会提交到 Git**，请自行备份该目录，或在「训练仪表盘」点击 **⬇ 导出数据** 下载全部数据的 JSON（不含图片文件）。
+- 数据目录 **不会提交到 Git**，请自行备份该目录，或在「训练仪表盘」点击 **⬇ 导出数据**，下载全部数据和历史题库的 JSON（不含图片文件）。
+- 恢复或合并备份：在「训练仪表盘」点击 **⬆ 导入数据**，选择电脑端或手机 App 导出的文件。先预览会新增、更新哪些内容，确认后再合并。导入只合并、不删除数据，导入前会自动把当前数据保存到数据目录下的 `backups/`（保留最近 3 份）。
+- 与手机同步：在「工具 → 手机同步」生成配对二维码，用手机 App 扫码配对一次，之后在同一个 Wi-Fi 下自动双向同步（规则见 `docs/mobile-app-design.md` §4.6–4.7）。为了安全，局域网中的其他设备只能访问同步接口（需要配对）；其他接口和 H2 控制台只允许本机访问。如果需要从其他设备打开网页版，请在启动后端前设置 `$env:APP_LAN_API_ACCESS = "true"`。
 - 首次启动时如果数据库为空，会自动写入默认的 PAO 编码、词库和物品编码（见 `backend/src/main/resources/data.sql`），已有数据不会被覆盖。缺少的扑克编码会在启动时补齐（数字牌取当时的物品编码），已有的扑克编码不会被改动。
 - 训练参数（数量、记忆时间等）保存在浏览器 `localStorage` 中。
 

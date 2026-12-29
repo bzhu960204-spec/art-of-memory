@@ -2,6 +2,7 @@ package com.memory.service;
 
 import com.memory.common.BusinessException;
 import com.memory.entity.PalaceImage;
+import com.memory.entity.SyncTombstone;
 import com.memory.repository.LocusRepository;
 import com.memory.repository.PalaceImageRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,11 +34,13 @@ public class PalaceService {
     private final PalaceImageRepository repository;
     private final LocusRepository loci;
     private final Path uploadDir;
+    private final SyncTombstones tombstones;
 
-    public PalaceService(PalaceImageRepository repository, LocusRepository loci,
+    public PalaceService(PalaceImageRepository repository, LocusRepository loci, SyncTombstones tombstones,
                          @Value("${app.palace-upload-dir:./data/palaces}") String uploadPath) {
         this.repository = repository;
         this.loci = loci;
+        this.tombstones = tombstones;
         this.uploadDir = Paths.get(uploadPath).toAbsolutePath().normalize();
         try {
             Files.createDirectories(this.uploadDir);
@@ -109,7 +112,38 @@ public class PalaceService {
         PalaceImage image = repository.findById(id).orElseThrow(() -> BusinessException.notFound("图片不存在"));
         Files.deleteIfExists(resolveInUploadDir(image.getFileName()));
         loci.clearImage(id);
+        tombstones.record(SyncTombstone.IMAGE, image.getFileName());
         repository.delete(image);
+    }
+
+    /** Raw bytes of a stored picture, or null when its file is missing. */
+    public byte[] readBytes(PalaceImage image) throws IOException {
+        Path path = resolveInUploadDir(image.getFileName());
+        return Files.exists(path) ? Files.readAllBytes(path) : null;
+    }
+
+    /**
+     * Stores a picture that came with a palace package, keeping its file name so the same picture is recognised on
+     * later imports. The content is checked like an upload.
+     */
+    @Transactional
+    public PalaceImage storeImported(String fileName, String title, String originalName, LocalDateTime createdTime,
+                                     byte[] bytes, boolean dryRun) throws IOException {
+        if (fileName == null || !fileName.matches("[\\w-]{1,80}(\\.[A-Za-z0-9]{1,5})?")) {
+            throw BusinessException.badRequest("非法文件名");
+        }
+        if (bytes.length < 4 || bytes.length > MAX_FILE_SIZE || !isValidImageMagicBytes(java.util.Arrays.copyOf(bytes, 8))) {
+            throw BusinessException.badRequest("文件内容不是有效的图片格式");
+        }
+        if (!dryRun) Files.write(resolveInUploadDir(fileName), bytes);
+        PalaceImage image = new PalaceImage();
+        image.setTitle(title != null && !title.isBlank() ? title.trim() : fileName);
+        image.setFileName(fileName);
+        image.setOriginalName(originalName != null ? originalName : fileName);
+        image.setContentType(contentTypeOf(bytes));
+        image.setFileSize((long) bytes.length);
+        image.setCreatedTime(createdTime != null ? createdTime : LocalDateTime.now());
+        return repository.save(image);
     }
 
     private Path resolveInUploadDir(String fileName) {
@@ -118,6 +152,14 @@ public class PalaceService {
             throw BusinessException.badRequest("非法文件路径");
         }
         return path;
+    }
+
+    private static String contentTypeOf(byte[] h) {
+        if ((h[0] & 0xFF) == 0xFF) return "image/jpeg";
+        if ((h[0] & 0xFF) == 0x89) return "image/png";
+        if (h[0] == 0x47) return "image/gif";
+        if (h[0] == 0x42) return "image/bmp";
+        return "image/webp";
     }
 
     /**

@@ -9,6 +9,9 @@ app:
   # Default HTTP proxy for syncing the history question bank from Wikimedia, e.g. http://127.0.0.1:7890.
   # Only used until a proxy is saved on the history page; when blank the system proxy is used.
   http-proxy: ${APP_HTTP_PROXY:}
+  # Phones sync over the LAN (/api/sync, see SyncAccessFilter); every other API only answers this computer.
+  # Set APP_LAN_API_ACCESS=true to use the web app from other devices on the network again.
+  lan-api-access: ${APP_LAN_API_ACCESS:false}
 
 spring:
   servlet:

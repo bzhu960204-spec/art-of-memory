@@ -1,0 +1,184 @@
+{
+  "syncFormat": 1,
+  "objectCodes": [
+    {
+      "numberString": "01",
+      "objectName": "R-obj",
+      "hint": "h",
+      "weight": 1,
+      "updatedTime": "2026-01-20T10:00:00"
+    },
+    {
+      "numberString": "02",
+      "objectName": "R2",
+      "hint": null,
+      "weight": 5,
+      "updatedTime": "2026-01-05T10:00:00"
+    }
+  ],
+  "palaceImages": [
+    {
+      "fileName": "img-new.png",
+      "title": "New",
+      "originalName": "new.png",
+      "contentType": "image/png",
+      "createdTime": "2026-01-12T10:00:00",
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    },
+    {
+      "fileName": "img-missing.jpg",
+      "title": "Missing",
+      "originalName": "m.jpg",
+      "contentType": "image/jpeg",
+      "createdTime": "2026-01-12T10:00:00"
+    }
+  ],
+  "knowledgeDecks": [
+    {
+      "uuid": "d1",
+      "name": "Deck A renamed",
+      "description": null,
+      "topic": null,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-05T10:00:00"
+    },
+    {
+      "uuid": "d-remote-2",
+      "name": "Shared name",
+      "description": "x",
+      "topic": null,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-12T10:00:00"
+    }
+  ],
+  "knowledgeCards": [
+    {
+      "uuid": "c1",
+      "deckUuid": "d1",
+      "question": "Q1",
+      "answer": "A1-r",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-20T10:00:00"
+    },
+    {
+      "uuid": "c2",
+      "deckUuid": "d1",
+      "question": "Q2",
+      "answer": "A2-r",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-05T10:00:00"
+    },
+    {
+      "uuid": "c3",
+      "deckUuid": "d1",
+      "question": "Q3",
+      "answer": "A3-r",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "uuid": "c6",
+      "deckUuid": "d-remote-2",
+      "question": "Q6",
+      "answer": "A6",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-12T10:00:00"
+    },
+    {
+      "uuid": "c-dead",
+      "deckUuid": "d1",
+      "question": "Dead Q",
+      "answer": "x",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "uuid": "c-remote-4",
+      "deckUuid": "d-remote-2",
+      "question": "Same Q",
+      "answer": "Same A",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    }
+  ],
+  "memoryPalaces": [
+    {
+      "uuid": "p1",
+      "name": "Home",
+      "note": null,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-20T10:00:00",
+      "loci": [
+        {
+          "name": "Door",
+          "note": null,
+          "imageFileName": null,
+          "useCount": 1,
+          "errorCount": 3
+        },
+        {
+          "name": "Hall",
+          "note": null,
+          "imageFileName": "img-new.png",
+          "useCount": 0,
+          "errorCount": 0
+        }
+      ]
+    }
+  ],
+  "tombstones": [
+    {
+      "entityType": "card",
+      "syncKey": "c5",
+      "deletedTime": "2026-01-15T10:00:00"
+    },
+    {
+      "entityType": "card",
+      "syncKey": "c7",
+      "deletedTime": "2026-01-15T10:00:00"
+    },
+    {
+      "entityType": "palace",
+      "syncKey": "p-gone",
+      "deletedTime": "2026-01-15T10:00:00"
+    }
+  ],
+  "progress": {
+    "srsCards": [
+      {
+        "moduleType": "KNOWLEDGE",
+        "itemKey": "c1",
+        "easeFactor": 2.6,
+        "intervalDays": 4,
+        "repetitions": 2,
+        "dueDate": "2026-01-24",
+        "lastReviewed": "2026-01-20T10:00:00",
+        "createdTime": "2026-01-10T10:00:00",
+        "knownBefore": false
+      },
+      {
+        "moduleType": "KNOWLEDGE",
+        "itemKey": "c-unknown",
+        "easeFactor": 2.5,
+        "intervalDays": 1,
+        "repetitions": 1,
+        "dueDate": "2026-01-21",
+        "lastReviewed": "2026-01-20T10:00:00",
+        "createdTime": "2026-01-10T10:00:00",
+        "knownBefore": false
+      }
+    ]
+  }
+}

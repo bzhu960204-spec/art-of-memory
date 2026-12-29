@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "kind": "palace-pack",
+  "exportedAt": "2026-12-29T10:00:00",
+  "source": "mobile",
+  "appVersion": "1.0.0",
+  "data": {
+    "palaceImages": [
+      {"id": 9, "title": "鞋柜照片", "fileName": "3f1c2a9e-1111-4c2b-9d7e-aaaaaaaaaaaa.png", "originalName": "shoes.png", "contentType": "image/png", "createdTime": "2026-12-28T09:00:00", "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="},
+      {"id": 10, "title": "没有数据的图片", "fileName": "missing-elsewhere.jpg", "originalName": "x.jpg", "contentType": "image/jpeg"}
+    ],
+    "memoryPalaces": [
+      {"id": 4, "uuid": "8a6b3c1d-2222-4e5f-8a9b-bbbbbbbbbbbb", "name": "公司", "note": "从电梯开始", "createdTime": "2026-12-28T09:00:00"}
+    ],
+    "palaceLoci": [
+      {"id": 40, "palaceId": 4, "position": 0, "name": "电梯", "note": null, "imageId": null, "useCount": 1, "errorCount": 0},
+      {"id": 41, "palaceId": 4, "position": 1, "name": "鞋柜", "note": "门左边", "imageId": 9, "useCount": 2, "errorCount": 1},
+      {"id": 42, "palaceId": 4, "position": 2, "name": "前台", "note": null, "imageId": 10, "useCount": 0, "errorCount": 0}
+    ]
+  }
+}

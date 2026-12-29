@@ -1,0 +1,229 @@
+{
+  "_comment": "Applying local.json to a new database, then incoming.json, as the computer (ties keep the local version), must give this report and this state (collect with no 'since', only these sections and codes) on both apps: backend SyncServiceTest and frontend sync.test.js.",
+  "report": {
+    "content": {
+      "paoCodes": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0,
+        "skipped": 0
+      },
+      "objectCodes": {
+        "added": 0,
+        "updated": 2,
+        "deleted": 0,
+        "unchanged": 0,
+        "skipped": 0
+      },
+      "cardCodes": {
+        "added": 0,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0,
+        "skipped": 0
+      },
+      "palaceImages": {
+        "added": 1,
+        "updated": 0,
+        "deleted": 0,
+        "unchanged": 0,
+        "skipped": 1
+      },
+      "knowledgeDecks": {
+        "added": 0,
+        "updated": 1,
+        "deleted": 0,
+        "unchanged": 1,
+        "skipped": 0
+      },
+      "knowledgeCards": {
+        "added": 1,
+        "updated": 1,
+        "deleted": 1,
+        "unchanged": 3,
+        "skipped": 2
+      },
+      "memoryPalaces": {
+        "added": 0,
+        "updated": 1,
+        "deleted": 0,
+        "unchanged": 0,
+        "skipped": 0
+      }
+    },
+    "progress": {
+      "srsCards": {
+        "added": 0,
+        "updated": 1,
+        "unchanged": 0,
+        "skipped": 1
+      }
+    },
+    "missingImages": [
+      "img-missing.jpg"
+    ]
+  },
+  "state": {
+    "objectCodes": [
+      {
+        "numberString": "01",
+        "objectName": "R-obj",
+        "hint": "h",
+        "weight": 1,
+        "updatedTime": "2026-01-20T10:00:00"
+      },
+      {
+        "numberString": "02",
+        "objectName": "L2",
+        "hint": null,
+        "weight": 5,
+        "updatedTime": "2026-01-10T10:00:00"
+      }
+    ],
+    "palaceImages": [
+      {
+        "fileName": "img-new.png",
+        "title": "New",
+        "originalName": "new.png",
+        "contentType": "image/png",
+        "createdTime": "2026-01-12T10:00:00"
+      }
+    ],
+    "knowledgeDecks": [
+      {
+        "uuid": "d-local-2",
+        "name": "Shared name",
+        "description": "x",
+        "topic": null,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-12T10:00:00"
+      },
+      {
+        "uuid": "d1",
+        "name": "Deck A",
+        "description": null,
+        "topic": null,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-10T10:00:00"
+      }
+    ],
+    "knowledgeCards": [
+      {
+        "uuid": "c-remote-4",
+        "deckUuid": "d-local-2",
+        "question": "Same Q",
+        "answer": "Same A",
+        "note": null,
+        "suspended": false,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-10T10:00:00"
+      },
+      {
+        "uuid": "c1",
+        "deckUuid": "d1",
+        "question": "Q1",
+        "answer": "A1-r",
+        "note": null,
+        "suspended": false,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-20T10:00:00"
+      },
+      {
+        "uuid": "c2",
+        "deckUuid": "d1",
+        "question": "Q2",
+        "answer": "A2",
+        "note": null,
+        "suspended": false,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-10T10:00:00"
+      },
+      {
+        "uuid": "c3",
+        "deckUuid": "d1",
+        "question": "Q3",
+        "answer": "A3",
+        "note": null,
+        "suspended": false,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-10T10:00:00"
+      },
+      {
+        "uuid": "c5",
+        "deckUuid": "d1",
+        "question": "Q5",
+        "answer": "A5",
+        "note": null,
+        "suspended": false,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-20T10:00:00"
+      },
+      {
+        "uuid": "c6",
+        "deckUuid": "d-local-2",
+        "question": "Q6",
+        "answer": "A6",
+        "note": null,
+        "suspended": false,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-12T10:00:00"
+      }
+    ],
+    "memoryPalaces": [
+      {
+        "uuid": "p1",
+        "name": "Home",
+        "note": null,
+        "createdTime": "2026-01-05T10:00:00",
+        "updatedTime": "2026-01-20T10:00:00",
+        "loci": [
+          {
+            "name": "Door",
+            "note": null,
+            "imageFileName": null,
+            "useCount": 2,
+            "errorCount": 3
+          },
+          {
+            "name": "Hall",
+            "note": null,
+            "imageFileName": "img-new.png",
+            "useCount": 0,
+            "errorCount": 0
+          }
+        ]
+      }
+    ],
+    "tombstones": [
+      {
+        "entityType": "card",
+        "syncKey": "c-dead",
+        "deletedTime": "2026-01-15T10:00:00"
+      },
+      {
+        "entityType": "card",
+        "syncKey": "c7",
+        "deletedTime": "2026-01-15T10:00:00"
+      },
+      {
+        "entityType": "palace",
+        "syncKey": "p-gone",
+        "deletedTime": "2026-01-15T10:00:00"
+      }
+    ],
+    "srsCards": [
+      {
+        "moduleType": "KNOWLEDGE",
+        "itemKey": "c1",
+        "easeFactor": 2.6,
+        "intervalDays": 4,
+        "repetitions": 2,
+        "dueDate": "2026-01-24",
+        "lastReviewed": "2026-01-20T10:00:00",
+        "createdTime": "2026-01-10T10:00:00",
+        "knownBefore": false
+      }
+    ]
+  }
+}

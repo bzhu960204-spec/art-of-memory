@@ -216,18 +216,20 @@ class ApiContractTest {
         mvc.perform(get("/api/backup/export"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", containsString("attachment; filename=\"art-of-memory-backup-")))
-                .andExpect(jsonPath("$.formatVersion").value(1))
-                .andExpect(jsonPath("$.trainRecords.length()").value(4))
-                .andExpect(jsonPath("$.objectCodes.length()").value(100))
-                .andExpect(jsonPath("$.paoCodes.length()").value(100))
-                .andExpect(jsonPath("$.cardCodes.length()").value(52))
-                .andExpect(jsonPath("$.wrongItems").isArray())
-                .andExpect(jsonPath("$.srsCards").isArray())
-                .andExpect(jsonPath("$.achievements").isArray())
-                .andExpect(jsonPath("$.dailyChallenges").isArray())
-                .andExpect(jsonPath("$.palaceImages").isArray())
-                .andExpect(jsonPath("$.memoryPalaces").isArray())
-                .andExpect(jsonPath("$.palaceLoci").isArray());
+                .andExpect(jsonPath("$.formatVersion").value(2))
+                .andExpect(jsonPath("$.kind").value("full-backup"))
+                .andExpect(jsonPath("$.data.trainRecords.length()").value(4))
+                .andExpect(jsonPath("$.data.objectCodes.length()").value(100))
+                .andExpect(jsonPath("$.data.paoCodes.length()").value(100))
+                .andExpect(jsonPath("$.data.cardCodes.length()").value(52))
+                .andExpect(jsonPath("$.data.wrongItems").isArray())
+                .andExpect(jsonPath("$.data.srsCards").isArray())
+                .andExpect(jsonPath("$.data.achievements").isArray())
+                .andExpect(jsonPath("$.data.dailyChallenges").isArray())
+                .andExpect(jsonPath("$.data.palaceImages").isArray())
+                .andExpect(jsonPath("$.data.memoryPalaces").isArray())
+                .andExpect(jsonPath("$.data.palaceLoci").isArray())
+                .andExpect(jsonPath("$.data.historyEvents").isArray());
     }
 
     private void record(String module, double accuracy, Integer avgMs, int items) {

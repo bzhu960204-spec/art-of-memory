@@ -1,0 +1,46 @@
+{
+  "_comment": "Import report of desktop-v1.json into a freshly seeded database, as [added, updated, unchanged, skipped] per section. Both the backend (BackupImportServiceTest) and the mobile app (backup.test.js) must produce exactly this, so their merge rules stay the same.",
+  "first": {
+    "paoCodes": [0, 1, 0, 0],
+    "objectCodes": [0, 1, 0, 0],
+    "cardCodes": [0, 0, 0, 0],
+    "words": [1, 0, 1, 0],
+    "knowledgeDecks": [1, 0, 0, 0],
+    "knowledgeCards": [1, 0, 0, 1],
+    "srsCards": [2, 0, 0, 1],
+    "wrongItems": [1, 0, 0, 0],
+    "trainRecords": [2, 0, 0, 1],
+    "dailyChallenges": [1, 0, 0, 0],
+    "achievements": [1, 0, 0, 0],
+    "streak": [0, 1, 0, 0],
+    "palaceImages": [0, 0, 0, 1],
+    "memoryPalaces": [1, 0, 0, 0],
+    "historyEventFlags": [0, 0, 0, 1]
+  },
+  "again": {
+    "paoCodes": [0, 0, 1, 0],
+    "objectCodes": [0, 0, 1, 0],
+    "cardCodes": [0, 0, 0, 0],
+    "words": [0, 0, 2, 0],
+    "knowledgeDecks": [0, 0, 1, 0],
+    "knowledgeCards": [0, 0, 1, 1],
+    "srsCards": [0, 0, 2, 1],
+    "wrongItems": [0, 0, 1, 0],
+    "trainRecords": [0, 0, 2, 1],
+    "dailyChallenges": [0, 0, 1, 0],
+    "achievements": [0, 0, 1, 0],
+    "streak": [0, 0, 1, 0],
+    "palaceImages": [0, 0, 0, 1],
+    "memoryPalaces": [0, 0, 1, 0],
+    "historyEventFlags": [0, 0, 0, 1]
+  },
+  "_palacePack": "Import report of palace-pack.json (a picture with data is added, one without data is skipped) into a fresh database, then again.",
+  "palacePackFirst": {
+    "palaceImages": [1, 0, 0, 1],
+    "memoryPalaces": [1, 0, 0, 0]
+  },
+  "palacePackAgain": {
+    "palaceImages": [0, 0, 1, 1],
+    "memoryPalaces": [0, 0, 1, 0]
+  }
+}

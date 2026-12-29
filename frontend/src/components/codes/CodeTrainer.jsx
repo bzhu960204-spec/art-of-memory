@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../../api'
 import { buildSession } from '../../utils/random'
 import { CodeKey } from './CodeKey'
+import { useTrainingGuard } from '../../platform/session'
 
 // ─── 状态机 ───────────────────────────────────────────────
 const S = {
@@ -30,6 +31,7 @@ export default function CodeTrainer({ system }) {
   const [queue, setQueue] = useState([])       // 当前训练队列（含重插卡）
   const [queueIdx, setQueueIdx] = useState(0)
   const [state, setState] = useState(S.LOADING)
+  useTrainingGuard(state === S.SHOWING_NUMBER || state === S.SHOWING_ANSWER)
 
   const [startTime, setStartTime] = useState(0)
   const [elapsed, setElapsed] = useState(0)

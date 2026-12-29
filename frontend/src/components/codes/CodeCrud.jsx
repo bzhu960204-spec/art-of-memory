@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { CodeKey } from './CodeKey'
+import { saveJsonFile } from '../../utils/download'
 
 /** Editable table of a code system (see constants/codeSystems) with JSON import / export. */
 export default function CodeCrud({ system }) {
@@ -62,16 +63,7 @@ export default function CodeCrud({ system }) {
   }
 
   // ── 导出当前配置为 JSON 模板 ──
-  const handleExport = () => {
-    const data = codes.map(system.exportItem)
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = system.exportFile
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const handleExport = () => saveJsonFile(system.exportFile, codes.map(system.exportItem))
 
   // ── 导入 JSON ──
   const openImportModal = () => {

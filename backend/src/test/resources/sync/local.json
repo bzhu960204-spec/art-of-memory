@@ -1,0 +1,146 @@
+{
+  "syncFormat": 1,
+  "objectCodes": [
+    {
+      "numberString": "01",
+      "objectName": "L-obj",
+      "hint": null,
+      "weight": 1,
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "numberString": "02",
+      "objectName": "L2",
+      "hint": null,
+      "weight": 3,
+      "updatedTime": "2026-01-10T10:00:00"
+    }
+  ],
+  "knowledgeDecks": [
+    {
+      "uuid": "d1",
+      "name": "Deck A",
+      "description": null,
+      "topic": null,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "uuid": "d-local-2",
+      "name": "Shared name",
+      "description": null,
+      "topic": null,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    }
+  ],
+  "knowledgeCards": [
+    {
+      "uuid": "c1",
+      "deckUuid": "d1",
+      "question": "Q1",
+      "answer": "A1",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "uuid": "c2",
+      "deckUuid": "d1",
+      "question": "Q2",
+      "answer": "A2",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "uuid": "c3",
+      "deckUuid": "d1",
+      "question": "Q3",
+      "answer": "A3",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "uuid": "c4",
+      "deckUuid": "d-local-2",
+      "question": "Same Q",
+      "answer": "Same A",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    },
+    {
+      "uuid": "c5",
+      "deckUuid": "d1",
+      "question": "Q5",
+      "answer": "A5",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-20T10:00:00"
+    },
+    {
+      "uuid": "c7",
+      "deckUuid": "d1",
+      "question": "Q7",
+      "answer": "A7",
+      "note": null,
+      "suspended": false,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00"
+    }
+  ],
+  "memoryPalaces": [
+    {
+      "uuid": "p1",
+      "name": "Home",
+      "note": null,
+      "createdTime": "2026-01-05T10:00:00",
+      "updatedTime": "2026-01-10T10:00:00",
+      "loci": [
+        {
+          "name": "Door",
+          "note": null,
+          "imageFileName": null,
+          "useCount": 2,
+          "errorCount": 1
+        },
+        {
+          "name": "Window",
+          "note": null,
+          "imageFileName": null,
+          "useCount": 0,
+          "errorCount": 0
+        }
+      ]
+    }
+  ],
+  "tombstones": [
+    {
+      "entityType": "card",
+      "syncKey": "c-dead",
+      "deletedTime": "2026-01-15T10:00:00"
+    }
+  ],
+  "progress": {
+    "srsCards": [
+      {
+        "moduleType": "KNOWLEDGE",
+        "itemKey": "c1",
+        "easeFactor": 2.5,
+        "intervalDays": 1,
+        "repetitions": 1,
+        "dueDate": "2026-01-11",
+        "lastReviewed": "2026-01-10T10:00:00",
+        "createdTime": "2026-01-10T10:00:00",
+        "knownBefore": false
+      }
+    ]
+  }
+}

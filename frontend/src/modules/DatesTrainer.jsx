@@ -4,6 +4,7 @@ import { usePersistentState } from '../hooks/usePersistentState'
 import { useTrainingSession, PHASES } from '../hooks/useTrainingSession'
 import { OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
 import ProxySettings from '../components/ProxySettings'
+import { capabilities } from '../platform/target'
 import EventLibrary from '../components/history/EventLibrary'
 import ChronologyBoard from '../components/history/ChronologyBoard'
 import { shuffle } from '../utils/random'
@@ -44,6 +45,25 @@ function TopicPicker({ topics, value, onChange }) {
             {t.name}{t.key !== ALL_TOPICS && <span className="ml-1 text-xs opacity-70">{t.count}</span>}
           </button>
         ))}
+      </div>
+    </div>
+  )
+}
+
+/** Phone app: the bank cannot be synced here, it is exported on the desktop and imported (docs/mobile-app-design.md §4). */
+function BankImportPanel({ stats }) {
+  const empty = stats && stats.active === 0
+  return (
+    <div className={`rounded-xl p-4 border text-sm space-y-2 ${empty ? 'bg-amber-900/20 border-amber-800' : 'bg-gray-800/60 border-gray-700'}`}>
+      {stats && !empty && (
+        <div className="text-gray-300">
+          本主题 <b className="text-white">{stats.active}</b> 条
+          <span className="text-gray-500"> · 已学 {stats.learned} · 今日待复习 {stats.due}</span>
+        </div>
+      )}
+      <div className={empty ? 'text-amber-300' : 'text-xs text-gray-500'}>
+        {empty ? '这个主题还没有事件。' : ''}
+        题库在电脑端同步：在电脑端「训练仪表盘」点「⬇ 导出历史题库」，再到手机「我的 → 导入 / 导出」中导入。
       </div>
     </div>
   )
@@ -154,7 +174,7 @@ export default function DatesTrainer() {
   }, [loadStats])
 
   useEffect(() => {
-    api.getHistorySyncStatus().then(setSync).catch(() => {})
+    if (capabilities.historySync) api.getHistorySyncStatus().then(setSync).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -319,7 +339,9 @@ export default function DatesTrainer() {
 
           <div className="bg-gray-900 rounded-xl p-6 border border-gray-800 space-y-5">
             <TopicPicker topics={stats?.topics ?? []} value={topic} onChange={changeTopic} />
-            <SyncPanel stats={stats} sync={sync} selected={syncTopics} onToggle={toggleSyncTopic} onSync={startSync} />
+            {capabilities.historySync
+              ? <SyncPanel stats={stats} sync={sync} selected={syncTopics} onToggle={toggleSyncTopic} onSync={startSync} />
+              : <BankImportPanel stats={stats} />}
 
             <div>
               <label className="block text-sm text-gray-400 mb-2" htmlFor="dates-category">分类</label>

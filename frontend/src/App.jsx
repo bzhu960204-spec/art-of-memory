@@ -1,41 +1,16 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react'
-import { onApiError } from './api'
+import { lazy, Suspense } from 'react'
 import { NAV_SECTIONS } from './constants/modules'
 import { useHashRoute } from './hooks/useHashRoute'
+import { PAGES } from './pages'
+import { ApiErrorToast, Loading } from './components/AppChrome'
 
-const PAGES = {
-  dashboard: lazy(() => import('./modules/AnalyticsDashboard')),
-  pao: lazy(() => import('./modules/PaoTrainer')),
-  object: lazy(() => import('./modules/ObjectTrainer')),
-  'object/config': lazy(() => import('./modules/ObjectCrud')),
-  cardCode: lazy(() => import('./modules/CardCodeTrainer')),
-  'cardCode/config': lazy(() => import('./modules/CardCodeCrud')),
-  binaryCode: lazy(() => import('./modules/BinaryCodeTrainer')),
-  words: lazy(() => import('./modules/WordsRecall')),
-  cards: lazy(() => import('./modules/CardMemorization')),
-  numbers: lazy(() => import('./modules/NumbersTrainer')),
-  numMemory: lazy(() => import('./modules/NumberMemory')),
-  spoken: lazy(() => import('./modules/SpokenNumbers')),
-  images: lazy(() => import('./modules/AbstractImages')),
-  names: lazy(() => import('./modules/NamesAndFaces')),
-  textMemory: lazy(() => import('./modules/TextMemory')),
-  binary: lazy(() => import('./modules/BinaryDigits')),
-  dates: lazy(() => import('./modules/DatesTrainer')),
-  knowledge: lazy(() => import('./modules/KnowledgeCards')),
-  palace: lazy(() => import('./modules/MemoryPalace')),
-  warmup: lazy(() => import('./modules/WarmupTrainer')),
-  challenge: lazy(() => import('./modules/ChallengeAchievements')),
-}
+// Only the mobile build includes the tab shell (and the Capacitor plugins it pulls in). The env check must stay inline:
+// a constant imported from another module is not folded, which would leave the shell in the desktop bundle.
+const MobileShell = import.meta.env.VITE_TARGET === 'mobile' ? lazy(() => import('./mobile/MobileShell')) : null
 
 const DEFAULT_ROUTE = 'dashboard'
-
-function Loading() {
-  return (
-    <div className="flex items-center justify-center h-full">
-      <div className="text-cyan-400 text-xl animate-pulse">加载中...</div>
-    </div>
-  )
-}
+// Pages only the desktop app has, next to the module pages shared with the phone
+const DESKTOP_PAGES = { ...PAGES, phoneSync: lazy(() => import('./modules/PhoneSync')) }
 
 function NavEntry({ item, active, subView, navigate }) {
   const subButton = (selected) => `flex-1 text-xs py-1.5 rounded-md transition-colors ${
@@ -65,27 +40,11 @@ function NavEntry({ item, active, subView, navigate }) {
   )
 }
 
-export default function App() {
+function DesktopApp() {
   const [route, navigate] = useHashRoute(DEFAULT_ROUTE)
-  const pageKey = PAGES[route] ? route : DEFAULT_ROUTE
+  const pageKey = DESKTOP_PAGES[route] ? route : DEFAULT_ROUTE
   const [activeModule, subView] = pageKey.split('/')
-  const Page = PAGES[pageKey]
-
-  // Toast notification for API errors
-  const [toast, setToast] = useState(null)
-  const toastTimer = useRef(null)
-
-  useEffect(() => {
-    const unsubscribe = onApiError((msg) => {
-      setToast(msg)
-      clearTimeout(toastTimer.current)
-      toastTimer.current = setTimeout(() => setToast(null), 4000)
-    })
-    return () => {
-      unsubscribe()
-      clearTimeout(toastTimer.current)
-    }
-  }, [])
+  const Page = DESKTOP_PAGES[pageKey]
 
   return (
     <div className="flex h-screen bg-gray-950">
@@ -119,15 +78,18 @@ export default function App() {
         </Suspense>
       </main>
 
-      {/* Toast Notification */}
-      {toast && (
-        <div role="alert" className="fixed top-4 right-4 z-50 bg-red-900/90 border border-red-700 text-red-200 px-5 py-3 rounded-lg shadow-xl animate-pulse max-w-sm">
-          <div className="flex items-center gap-2">
-            <span className="text-red-400">⚠</span>
-            <span className="text-sm">{toast}</span>
-          </div>
-        </div>
-      )}
+      <ApiErrorToast />
     </div>
   )
+}
+
+export default function App() {
+  if (MobileShell) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <MobileShell />
+      </Suspense>
+    )
+  }
+  return <DesktopApp />
 }

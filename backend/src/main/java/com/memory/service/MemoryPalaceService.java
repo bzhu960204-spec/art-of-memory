@@ -7,6 +7,7 @@ import com.memory.dto.MemoryPalaceDtos.PalaceRequest;
 import com.memory.dto.MemoryPalaceDtos.PalaceSummary;
 import com.memory.entity.Locus;
 import com.memory.entity.MemoryPalace;
+import com.memory.entity.SyncTombstone;
 import com.memory.repository.LocusRepository;
 import com.memory.repository.MemoryPalaceRepository;
 import com.memory.repository.PalaceImageRepository;
@@ -27,11 +28,14 @@ public class MemoryPalaceService {
     private final MemoryPalaceRepository palaces;
     private final LocusRepository loci;
     private final PalaceImageRepository images;
+    private final SyncTombstones tombstones;
 
-    public MemoryPalaceService(MemoryPalaceRepository palaces, LocusRepository loci, PalaceImageRepository images) {
+    public MemoryPalaceService(MemoryPalaceRepository palaces, LocusRepository loci, PalaceImageRepository images,
+                               SyncTombstones tombstones) {
         this.palaces = palaces;
         this.loci = loci;
         this.images = images;
+        this.tombstones = tombstones;
     }
 
     @Transactional(readOnly = true)
@@ -65,6 +69,7 @@ public class MemoryPalaceService {
     public void delete(Long id) {
         MemoryPalace palace = find(id);
         loci.deleteByPalaceId(id);
+        tombstones.record(SyncTombstone.PALACE, palace.getUuid());
         palaces.delete(palace);
     }
 
@@ -101,6 +106,7 @@ public class MemoryPalaceService {
         }
         loci.deleteAll(existing.values());
         loci.saveAll(result);
+        palace.touch();
         return new PalaceDetail(palace.getId(), palace.getName(), palace.getNote(), result);
     }
 

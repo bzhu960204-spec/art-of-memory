@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { api } from '../api'
 import { useCountdown } from './useCountdown'
+import { feedback, useTrainingGuard } from '../platform/session'
 
 export const PHASES = { CONFIG: 'CONFIG', MEMORIZE: 'MEMORIZE', RECALL: 'RECALL', RESULTS: 'RESULTS' }
 export const TRAIN_MODES = { PRACTICE: 'PRACTICE', COMPETITION: 'COMPETITION' }
@@ -25,6 +26,7 @@ export function useTrainingSession({ moduleType, onRecallTimeout }) {
 
   const memorize = useCountdown(() => enterRecall())
   const recall = useCountdown(() => onRecallTimeoutRef.current?.())
+  useTrainingGuard(phase === PHASES.MEMORIZE || phase === PHASES.RECALL)
 
   function start({ memorizeSeconds, recallSeconds = 0, mode = TRAIN_MODES.PRACTICE }) {
     session.current = { mode, recallSeconds, memorizeStart: Date.now(), memorizeMs: 0, recallStart: 0, finished: false }
@@ -53,6 +55,7 @@ export function useTrainingSession({ moduleType, onRecallTimeout }) {
     const recallSeconds = Math.round((Date.now() - s.recallStart) / 1000)
     setResult({ ...details, accuracyRate, totalItems, score, mode: s.mode, memorizeSeconds, recallSeconds })
     setPhase(PHASES.RESULTS)
+    feedback.haptic(accuracyRate >= 1 ? 'success' : 'tap')
 
     api.saveRecord({
       moduleType,

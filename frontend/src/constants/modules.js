@@ -53,6 +53,8 @@ export const NAV_ITEMS = [
   { id: 'knowledge', name: '知识卡片', icon: '🗂️', desc: 'Q&A Flashcards', group: 'knowledge' },
   { id: 'warmup', name: '工作记忆热身', icon: '🧩', desc: 'N-back / Corsi', group: 'warmup' },
   { id: 'palace', name: '记忆宫殿', icon: '🏛️', desc: 'Memory Palace Loci', group: 'tools' },
+  // Desktop only (App.jsx DESKTOP_PAGES); not in the phone's MOBILE_PLAN
+  { id: 'phoneSync', name: '手机同步', icon: '📲', desc: 'Sync with the Phone App', group: 'tools' },
   // Not a competition event; hidden (M4)
   { id: 'textMemory', name: '文章段落记忆', icon: '📖', desc: 'Text Memory', hidden: true, group: 'tools' },
 ]

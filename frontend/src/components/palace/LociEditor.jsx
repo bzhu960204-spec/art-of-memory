@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { DndContext, MouseSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { api } from '../../api'
 import { moveItem } from '../../utils/history'
 import { errorRate, isBadLocus, parseLocusNames, toDraft } from '../../utils/loci'
 
@@ -30,7 +31,7 @@ function LocusRow({ locus, index, count, images, onChange, onMove, onRemove }) {
         className="text-gray-500 hover:text-cyan-300 cursor-grab active:cursor-grabbing touch-none px-1 text-lg leading-none">⠿</button>
       <span className="font-mono text-gray-500 w-8 text-right shrink-0">{index + 1}</span>
       {image
-        ? <img src={`/api/palaces/image/${image.fileName}`} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
+        ? <img src={api.palaceImageUrl(image)} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
         : <span className="w-8 h-8 shrink-0" />}
       <input value={locus.name} onChange={e => onChange({ ...locus, name: e.target.value })} maxLength={100}
         aria-label={`第 ${index + 1} 个地点名称`} placeholder="地点名称"

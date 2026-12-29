@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../api'
 import { moduleTypeInfo } from '../constants/modules'
 import { CardLabel } from '../components/PlayingCard'
+import BackupImport from '../components/BackupImport'
 
 export default function AnalyticsDashboard() {
   const [summary, setSummary] = useState(null)
@@ -10,6 +11,8 @@ export default function AnalyticsDashboard() {
   const [bests, setBests] = useState({})
   const [days, setDays] = useState(30)
   const [loading, setLoading] = useState(true)
+  const [showImport, setShowImport] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -35,9 +38,9 @@ export default function AnalyticsDashboard() {
     loadData()
     // Ignore responses for an outdated `days` selection
     return () => { cancelled = true }
-  }, [days])
+  }, [days, reloadKey])
 
-  if (loading) {
+  if (loading && !summary) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-cyan-400 text-xl animate-pulse">加载分析数据...</div>
@@ -63,13 +66,42 @@ export default function AnalyticsDashboard() {
               {d}天
             </button>
           ))}
-          <a href={api.backupExportUrl} download
-            title="下载全部训练数据（JSON），可用于备份"
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
-            ⬇ 导出数据
-          </a>
+          {api.backupExportUrl && (
+            <>
+              <a href={api.backupExportUrl} download
+                title="下载全部训练数据和历史题库（JSON），可用于备份，也可以导入手机 App"
+                className="px-4 py-2 rounded-lg text-sm font-medium bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
+                ⬇ 导出数据
+              </a>
+              <a href={api.historyBankExportUrl} download
+                title="只下载历史事件题库（JSON），用于更新手机 App 的题库"
+                className="px-4 py-2 rounded-lg text-sm font-medium bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
+                ⬇ 导出历史题库
+              </a>
+              <a href={api.palacePackExportUrl} download
+                title="下载记忆宫殿、地点和地点图片（JSON），用于导入手机 App"
+                className="px-4 py-2 rounded-lg text-sm font-medium bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
+                ⬇ 导出记忆宫殿
+              </a>
+            </>
+          )}
+          <button onClick={() => setShowImport(v => !v)} aria-expanded={showImport}
+            title="导入电脑端或手机 App 导出的备份文件"
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              showImport ? 'bg-cyan-700 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
+            ⬆ 导入数据
+          </button>
         </div>
       </div>
+
+      {showImport && (
+        <section aria-label="导入数据" className="mb-6 rounded-xl border border-gray-800 bg-gray-900/60 p-5">
+          <p className="text-sm text-gray-400 mb-3">
+            选择电脑端「导出数据」或手机 App「导出完整备份」生成的 JSON 文件。先预览，确认后合并到现有数据。
+          </p>
+          <BackupImport onImported={() => setReloadKey(k => k + 1)} />
+        </section>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-4 gap-4 mb-6">

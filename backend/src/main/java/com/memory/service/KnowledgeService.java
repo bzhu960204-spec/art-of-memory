@@ -6,6 +6,7 @@ import com.memory.dto.KnowledgeDtos.*;
 import com.memory.entity.KnowledgeCard;
 import com.memory.entity.KnowledgeDeck;
 import com.memory.entity.SrsCard;
+import com.memory.entity.SyncTombstone;
 import com.memory.repository.KnowledgeCardRepository;
 import com.memory.repository.KnowledgeDeckRepository;
 import com.memory.repository.SrsCardRepository;
@@ -28,13 +29,15 @@ public class KnowledgeService {
     private final KnowledgeCardRepository cards;
     private final SrsCardRepository srsCards;
     private final SrsService srsService;
+    private final SyncTombstones tombstones;
 
     public KnowledgeService(KnowledgeDeckRepository decks, KnowledgeCardRepository cards, SrsCardRepository srsCards,
-                            SrsService srsService) {
+                            SrsService srsService, SyncTombstones tombstones) {
         this.decks = decks;
         this.cards = cards;
         this.srsCards = srsCards;
         this.srsService = srsService;
+        this.tombstones = tombstones;
     }
 
     @Transactional(readOnly = true)
@@ -69,9 +72,11 @@ public class KnowledgeService {
     /** Deletes the deck with its cards and their review schedule. */
     @Transactional
     public void deleteDeck(Long id) {
-        deck(id);
+        KnowledgeDeck deck = deck(id);
         List<KnowledgeCard> list = cards.findByDeckIdOrderByIdAsc(id);
         forgetProgress(list);
+        list.forEach(c -> tombstones.record(SyncTombstone.CARD, c.getUuid()));
+        tombstones.record(SyncTombstone.DECK, deck.getUuid());
         cards.deleteAll(list);
         decks.deleteById(id);
     }
@@ -103,6 +108,7 @@ public class KnowledgeService {
     public void deleteCard(Long id) {
         KnowledgeCard card = card(id);
         forgetProgress(List.of(card));
+        tombstones.record(SyncTombstone.CARD, card.getUuid());
         cards.delete(card);
     }
 

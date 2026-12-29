@@ -12,6 +12,39 @@ import { scoreCards } from '../utils/scoring'
 
 // WMC speed cards: one deck, at most 5 min to memorize (the memorization time is recorded), 5 min to recall
 const COMPETITION = { count: 52, memorizeSeconds: 300, recallSeconds: 300 }
+const PHONE = import.meta.env.VITE_TARGET === 'mobile'
+
+/** Phone recall picker, fixed at the bottom: one suit at a time (docs/mobile-app-design.md §6.4). */
+function SuitTabPicker({ used, onPick }) {
+  const [suit, setSuit] = useState(SUITS[0].letter)
+  return (
+    <>
+      <div className="h-72" aria-hidden="true" />
+      <div className="fixed inset-x-0 bottom-0 z-40 bg-gray-900 border-t border-gray-800 p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+        <div className="grid grid-cols-4 gap-1 mb-2" role="tablist" aria-label="花色">
+          {SUITS.map(s => {
+            const left = CARD_KEYS.filter(k => k[0] === s.letter && !used.has(k)).length
+            return (
+              <button key={s.letter} role="tab" aria-selected={suit === s.letter} onClick={() => setSuit(s.letter)}
+                className={`py-2 rounded-lg text-lg ${suit === s.letter ? 'bg-cyan-800 text-white' : 'bg-gray-800 text-gray-400'}`}>
+                <span className={s.red ? 'text-red-400' : ''}>{s.symbol}</span>
+                <span className="text-xs ml-1">{left}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="grid grid-cols-7 gap-1 justify-items-center">
+          {CARD_KEYS.filter(k => k[0] === suit).map(key => (
+            <button key={key} onClick={() => onPick(key)} disabled={used.has(key)} aria-label={`选择 ${key}`}
+              className="disabled:opacity-20">
+              <PlayingCard cardKey={key} size="sm" />
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
 const COUNT_OPTIONS = [
   { value: 13, label: '13张' },
   { value: 26, label: '26张' },
@@ -231,7 +264,7 @@ export default function CardMemorization() {
 
         <div>
           <p className="text-sm text-gray-400 mb-2">牌堆（点击添加到末尾）：</p>
-          {SUITS.map(suit => (
+          {PHONE ? <SuitTabPicker used={used} onPick={place} /> : SUITS.map(suit => (
             <div key={suit.letter} className="flex flex-wrap gap-1 mb-2">
               {CARD_KEYS.filter(k => k[0] === suit.letter).map(key => (
                 <button key={key} onClick={() => place(key)} disabled={used.has(key)} aria-label={`选择 ${key}`}

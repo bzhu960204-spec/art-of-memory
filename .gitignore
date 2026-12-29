@@ -17,3 +17,11 @@ Thumbs.db
 
 # Runtime data (H2 database, uploaded images) - back up via the app's export instead
 backend/data/
+
+# Android release signing (never commit keystores or their passwords)
+*.jks
+*.keystore
+frontend/android/keystore.properties
+
+# APKs copied by build-apk.ps1
+release/

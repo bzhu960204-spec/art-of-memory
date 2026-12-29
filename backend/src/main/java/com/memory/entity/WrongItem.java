@@ -24,7 +24,7 @@ public class WrongItem {
 
     @PrePersist
     protected void onCreate() {
-        this.lastFailedTime = LocalDateTime.now();
+        if (this.lastFailedTime == null) this.lastFailedTime = LocalDateTime.now();
     }
 
     public WrongItem() {}

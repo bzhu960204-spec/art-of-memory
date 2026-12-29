@@ -4,6 +4,8 @@ import { usePersistentState } from '../hooks/usePersistentState'
 import { OptionGroup, PrimaryButton, StatCards } from '../components/TrainingUI'
 import { RATINGS, advanceQueue, parseCardImport, summarizeReviews } from '../utils/knowledge'
 import { SAMPLE_CARDS, SAMPLE_DECK } from '../constants/knowledgeSamples'
+import { saveJsonFile } from '../utils/download'
+import { useTrainingGuard } from '../platform/session'
 
 const inputClass = 'w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-gray-200 focus:border-cyan-500 focus:outline-none'
 
@@ -165,15 +167,8 @@ function DeckManager({ deck, topics, onBack, onDeleted }) {
     if (file) file.text().then(runImport)
     e.target.value = ''
   }
-  const exportCards = () => {
-    const data = cards.map(({ question, answer, note }) => ({ question, answer, ...(note ? { note } : {}) }))
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${deck.name}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const exportCards = () =>
+    saveJsonFile(`${deck.name}.json`, cards.map(({ question, answer, note }) => ({ question, answer, ...(note ? { note } : {}) })))
   const saveDeck = (form) => api.updateKnowledgeDeck(deck.id, form).then(() => { setEditingDeck(false); onBack() }).catch(() => {})
   const deleteDeck = () => {
     if (window.confirm(`删除卡组“${deck.name}”及其全部 ${cards.length} 张卡片和学习进度？`)) {
@@ -248,6 +243,7 @@ function Study({ cards, onFinish }) {
   const [queue, setQueue] = useState(cards)
   const [revealed, setRevealed] = useState(false)
   const [reviews, setReviews] = useState([])
+  useTrainingGuard(true)
   const shownAt = useRef(0)
   const current = queue[0]
 

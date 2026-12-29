@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Syncing talks to the desktop app over plain HTTP on the local network (http://192.168.x.x:8080), whose address
+     is only known at run time, so cleartext cannot be limited to fixed domains. Requests carry the pairing token and
+     only go to the paired computer (src/mobile/desktopSync). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

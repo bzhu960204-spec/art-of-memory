@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { api } from '../api'
+import { useTrainingGuard } from '../platform/session'
 
 const STATES = { LOADING: 'LOADING', READY: 'READY', SHOWING_NUMBER: 'SHOWING_NUMBER', SHOWING_ANSWER: 'SHOWING_ANSWER', COMPLETE: 'COMPLETE' }
 const SESSION_SIZE = 20
@@ -15,6 +16,7 @@ export default function PaoTrainer() {
   const timerRef = useRef(null)
   const [elapsed, setElapsed] = useState(0)
   const [dueCount, setDueCount] = useState(0)
+  useTrainingGuard(state === STATES.SHOWING_NUMBER || state === STATES.SHOWING_ANSWER)
 
   const loadCards = useCallback(async () => {
     setState(STATES.LOADING)
