@@ -14,18 +14,25 @@ export function DigitGroups({ digits, group, className = '' }) {
   )
 }
 
-/** Rows to memorise; clicking a row highlights it to keep one's place. */
-export function MemorizeRows({ rows, group }) {
+/**
+ * Rows to memorise; clicking a row highlights it to keep one's place.
+ * Optional `rowAside(i)` is shown at the end of every row, `rowDetail(i)` under the highlighted row.
+ */
+export function MemorizeRows({ rows, group, rowAside, rowDetail }) {
   const [focusRow, setFocusRow] = useState(0)
   return (
     <div className="space-y-1">
       {rows.map((row, i) => (
         <div key={i} onClick={() => setFocusRow(i)}
-          className={`flex items-center gap-4 px-4 py-2 rounded-lg cursor-pointer border ${
+          className={`px-4 py-2 rounded-lg cursor-pointer border ${
             focusRow === i ? 'bg-cyan-900/30 border-cyan-700' : 'bg-gray-900 border-gray-800 hover:border-gray-600'
           }`}>
-          <span className="text-gray-500 font-mono w-8 text-right shrink-0">{i + 1}</span>
-          <DigitGroups digits={row} group={group} className="text-xl text-cyan-200 min-w-0" />
+          <div className="flex items-center gap-4">
+            <span className="text-gray-500 font-mono w-8 text-right shrink-0">{i + 1}</span>
+            <DigitGroups digits={row} group={group} className="text-xl text-cyan-200 min-w-0 flex-1" />
+            {rowAside?.(i)}
+          </div>
+          {focusRow === i && rowDetail && <div className="mt-2">{rowDetail(i)}</div>}
         </div>
       ))}
     </div>

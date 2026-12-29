@@ -21,6 +21,7 @@ public class HttpWikimediaSource implements WikimediaSource {
     public static final String USER_AGENT = "ArtOfMemory/1.0 (local memory trainer; https://github.com/bzhu960204-spec/art-of-memory)";
     private static final String SPARQL_ENDPOINT = "https://query.wikidata.org/sparql";
     private static final String ON_THIS_DAY = "https://api.wikimedia.org/feed/v1/wikipedia/zh/onthisday/selected/%02d/%02d";
+    private static final String ZH_API = "https://zh.wikipedia.org/w/api.php";
     private static final int ATTEMPTS = 3;
 
     private final HttpClient http;
@@ -55,6 +56,19 @@ public class HttpWikimediaSource implements WikimediaSource {
                 // Server-side conversion of the mixed Traditional/Simplified text to Simplified Chinese
                 .header("Accept-Language", "zh-cn")
                 .GET()
+                .build();
+        return send(request);
+    }
+
+    @Override
+    public JsonNode parseSimplified(String wikitext) {
+        String form = "action=parse&format=json&formatversion=2&contentmodel=wikitext&variant=zh-cn&prop=text&disablelimitreport=1&text="
+                + URLEncoder.encode(wikitext, StandardCharsets.UTF_8);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(ZH_API))
+                .timeout(Duration.ofSeconds(60))
+                .header("User-Agent", USER_AGENT)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form))
                 .build();
         return send(request);
     }

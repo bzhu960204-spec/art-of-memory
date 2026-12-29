@@ -1,5 +1,11 @@
 // Years use historical numbering: negative = BC, there is no year 0.
 
+/** Names of an event's learning topics, e.g. ['CHINA', 'WORLD'] → "中国史、世界史"; `topics` are the `{ key, name }` from the stats. */
+export function topicNames(keys, topics) {
+  const names = Object.fromEntries((topics ?? []).map(t => [t.key, t.name]))
+  return (keys ?? []).map(k => names[k] ?? k).join('、')
+}
+
 export function formatYear(year) {
   return year < 0 ? `公元前${-year}年` : `${year}年`
 }

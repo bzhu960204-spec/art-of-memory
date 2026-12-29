@@ -7,13 +7,9 @@ import ProxySettings from '../components/ProxySettings'
 import EventLibrary from '../components/history/EventLibrary'
 import ChronologyBoard from '../components/history/ChronologyBoard'
 import { shuffle } from '../utils/random'
-import { chronological, formatEventDate, gradeChronologicalOrder, maskYears, parseMonthDayInput, parseYearInput } from '../utils/history'
+import { chronological, formatEventDate, gradeChronologicalOrder, maskYears, parseMonthDayInput, parseYearInput, topicNames } from '../utils/history'
 
-const SCOPES = [
-  { value: 'ALL', label: '全部' },
-  { value: 'CHINA', label: '中国史' },
-  { value: 'WORLD', label: '世界史' },
-]
+const ALL_TOPICS = 'ALL'
 const PRACTICE_DAYS = [
   { value: 1, label: '今天' },
   { value: 3, label: '3天' },
@@ -33,38 +29,80 @@ const RESULT_TITLES = { LEARN: '训练结果', REVIEW: '复习结果', PRACTICE:
 /** A chronology quiz needs at least two events to order. */
 const minEvents = (type) => (type === 'SORT' ? 2 : 1)
 
-function SyncPanel({ stats, sync, onSync }) {
+/** Learning topic to focus on: every training, review and practice below only uses its events. */
+function TopicPicker({ topics, value, onChange }) {
+  const options = [{ key: ALL_TOPICS, name: '全部', description: '所有主题的事件' }, ...topics]
+  return (
+    <div>
+      <label className="block text-sm text-gray-400 mb-2">学习主题</label>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="学习主题">
+        {options.map(t => (
+          <button key={t.key} onClick={() => onChange(t.key)} aria-pressed={value === t.key} title={t.description}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              value === t.key ? 'bg-cyan-700 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+            }`}>
+            {t.name}{t.key !== ALL_TOPICS && <span className="ml-1 text-xs opacity-70">{t.count}</span>}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SyncPanel({ stats, sync, selected, onToggle, onSync }) {
+  const topics = stats?.topics ?? []
   const running = sync?.running
   const empty = stats && stats.active === 0
+  const bankEmpty = empty && topics.every(t => t.count === 0)
   const networkTrouble = !running && (!!sync?.error || sync?.failedRequests > 0)
   return (
     <div className={`rounded-xl p-4 border text-sm space-y-2 ${empty ? 'bg-amber-900/20 border-amber-800' : 'bg-gray-800/60 border-gray-700'}`}>
       {stats && !empty && (
         <div className="text-gray-300">
-          题库 <b className="text-white">{stats.active}</b> 条 · 中国史 {stats.china} · 世界史 {stats.active - stats.china}
+          本主题 <b className="text-white">{stats.active}</b> 条
           <span className="text-gray-500"> · 已学 {stats.learned} · 今日待复习 {stats.due}</span>
         </div>
       )}
-      {empty && !running && <div className="text-amber-300">题库为空：请先从维基数据同步重要历史事件（需要联网，约需几分钟）。</div>}
+      {empty && !running && (
+        <div className="text-amber-300">
+          {bankEmpty
+            ? '题库为空：请勾选要学习的主题，从维基数据同步（需要联网，约需几分钟）。'
+            : '这个主题还没有事件：请在下方勾选它并同步。'}
+        </div>
+      )}
       {running ? (
         <div className="text-cyan-300 animate-pulse">
-          正在同步：{sync.phase} {sync.total > 0 ? `${sync.done}/${sync.total}` : ''}
+          正在同步{sync.topics?.length ? `（${topicNames(sync.topics, topics)}）` : ''}：{sync.phase} {sync.total > 0 ? `${sync.done}/${sync.total}` : ''}
           {sync.failedRequests > 0 && <span className="text-amber-400">（{sync.failedRequests} 个请求失败）</span>}
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-gray-500">
-            {sync?.error && <span className="text-red-400">上次同步失败：{sync.error}</span>}
-            {!sync?.error && sync?.eventCount != null && `上次同步：${sync.eventCount} 条（新增 ${sync.added}${sync.removed ? `，移除 ${sync.removed}` : ''}）${sync.failedRequests ? `，${sync.failedRequests} 个请求失败` : ''}`}
-            {networkTrouble && <span className="text-amber-400">。无法访问维基数据时，可在下方设置网络代理。</span>}
-          </span>
-          <button onClick={onSync} className="shrink-0 px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 text-xs">
-            {empty ? '同步题库' : '重新同步'}
-          </button>
-        </div>
+        <>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="要同步的主题">
+            <span className="text-xs text-gray-500">同步主题：</span>
+            {topics.map(t => (
+              <button key={t.key} onClick={() => onToggle(t.key)} aria-pressed={selected.includes(t.key)}
+                className={`text-xs px-2 py-1 rounded ${selected.includes(t.key) ? 'bg-cyan-800 text-cyan-100' : 'bg-gray-800 text-gray-500 hover:text-gray-300'}`}>
+                {selected.includes(t.key) ? '✓ ' : ''}{t.name}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-gray-500">
+              {sync?.error && <span className="text-red-400">上次同步失败：{sync.error}</span>}
+              {!sync?.error && sync?.eventCount != null && `上次同步${sync.topics?.length ? `（${topicNames(sync.topics, topics)}）` : ''}：${sync.eventCount} 条（新增 ${sync.added}${sync.removed ? `，移除 ${sync.removed}` : ''}）${sync.failedRequests ? `，${sync.failedRequests} 个请求失败` : ''}`}
+              {networkTrouble && <span className="text-amber-400">。无法访问维基数据时，可在下方设置网络代理。</span>}
+            </span>
+            <button onClick={onSync} disabled={selected.length === 0}
+              className="shrink-0 px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-gray-200 text-xs">
+              同步所选主题（{selected.length}）
+            </button>
+          </div>
+        </>
       )}
       <ProxySettings defaultOpen={networkTrouble} />
-      <div className="text-xs text-gray-500">数据来源：Wikidata（CC0）、维基百科“历史上的今天”（CC BY-SA）。按条目语言版本数筛选重要事件。</div>
+      <div className="text-xs text-gray-500">
+        数据来源：Wikidata（CC0）、维基百科“历史上的今天”（CC BY-SA）。按条目语言版本数筛选重要事件；只同步所选主题，其他主题的事件和学习进度不受影响。
+      </div>
     </div>
   )
 }
@@ -87,8 +125,11 @@ function FlagButtons({ id, flag, onFlag }) {
 }
 
 export default function DatesTrainer() {
-  const [config, setConfig] = usePersistentState('dates.v2.config', { scope: 'ALL', category: '', count: 10, memorizeTime: 120, exactDay: false })
-  const [practice, setPractice] = usePersistentState('dates.practice', { days: 7, scope: 'ALL', includeKnown: false, purpose: 'EXERCISE', type: 'YEAR', count: 0 })
+  const [topic, setTopic] = usePersistentState('dates.topic', ALL_TOPICS)
+  // null = every topic
+  const [syncSelection, setSyncSelection] = usePersistentState('dates.syncTopics', null)
+  const [config, setConfig] = usePersistentState('dates.v2.config', { category: '', count: 10, memorizeTime: 120, exactDay: false })
+  const [practice, setPractice] = usePersistentState('dates.practice', { days: 7, includeKnown: false, purpose: 'EXERCISE', type: 'YEAR', count: 0 })
   const [stats, setStats] = useState(null)
   const [sync, setSync] = useState(null)
   const [message, setMessage] = useState('')
@@ -105,13 +146,16 @@ export default function DatesTrainer() {
   const session = useTrainingSession({ moduleType: 'DATES' })
 
   const loadStats = useCallback(() => {
-    api.getHistoryStats().then(setStats).catch(() => {})
-  }, [])
+    api.getHistoryStats(topic).then(setStats).catch(() => {})
+  }, [topic])
 
   useEffect(() => {
     loadStats()
-    api.getHistorySyncStatus().then(setSync).catch(() => {})
   }, [loadStats])
+
+  useEffect(() => {
+    api.getHistorySyncStatus().then(setSync).catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (!sync?.running) return
@@ -124,9 +168,12 @@ export default function DatesTrainer() {
     return () => clearInterval(id)
   }, [sync?.running, loadStats])
 
-  const startSync = () => api.startHistorySync().then(setSync).catch(() => {})
+  const allTopicKeys = (stats?.topics ?? []).map(t => t.key)
+  const syncTopics = (syncSelection ?? allTopicKeys).filter(k => allTopicKeys.includes(k))
+  const toggleSyncTopic = (key) => setSyncSelection(syncTopics.includes(key) ? syncTopics.filter(k => k !== key) : [...syncTopics, key])
+  const startSync = () => api.startHistorySync(syncTopics).then(setSync).catch(() => {})
 
-  const recentQuery = { days: practice.days, scope: practice.scope, includeKnown: practice.includeKnown, wrongOnly: practice.purpose === 'LEARN' }
+  const recentQuery = { days: practice.days, topic, includeKnown: practice.includeKnown, wrongOnly: practice.purpose === 'LEARN' }
   const atConfig = session.phase === PHASES.CONFIG && !showLibrary
   useEffect(() => {
     if (!atConfig) return
@@ -136,7 +183,7 @@ export default function DatesTrainer() {
       .catch(() => {})
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recentQuery is rebuilt every render from these fields
-  }, [atConfig, recentQuery.days, recentQuery.scope, recentQuery.includeKnown, recentQuery.wrongOnly])
+  }, [atConfig, recentQuery.days, recentQuery.topic, recentQuery.includeKnown, recentQuery.wrongOnly])
 
   const begin = (list, mode, { type = 'YEAR', retry = false } = {}) => {
     setKind(mode)
@@ -154,9 +201,9 @@ export default function DatesTrainer() {
 
   const startLearning = async () => {
     try {
-      const round = await api.getHistoryRound(config)
+      const round = await api.getHistoryRound({ ...config, topic })
       if (round.events.length === 0) {
-        setMessage('没有符合条件的事件，请调整范围、分类或难度。')
+        setMessage('没有符合条件的事件，请调整主题、分类或难度。')
         return
       }
       begin(round.events, 'LEARN')
@@ -168,7 +215,7 @@ export default function DatesTrainer() {
 
   const startReview = async () => {
     try {
-      const due = await api.getHistoryDue(Math.max(config.count, 20))
+      const due = await api.getHistoryDue(Math.max(config.count, 20), topic)
       if (due.length === 0) {
         setMessage('今天没有需要复习的事件。')
         loadStats()
@@ -253,22 +300,26 @@ export default function DatesTrainer() {
   }
 
   if (session.phase === PHASES.CONFIG && showLibrary) {
-    return <EventLibrary onClose={() => { setShowLibrary(false); loadStats() }} />
+    return <EventLibrary topics={stats?.topics ?? []} initialTopic={topic} onClose={() => { setShowLibrary(false); loadStats() }} />
   }
 
   if (session.phase === PHASES.CONFIG) {
     const empty = !stats || stats.active === 0
     const practiceReady = recentCount != null && recentCount >= minEvents(practice.type)
+    const changeTopic = (key) => {
+      setTopic(key)
+      setConfig(c => ({ ...c, category: '' }))
+      setMessage('')
+    }
     return (
       <div className="h-full flex overflow-auto p-8">
         <div className="m-auto w-full max-w-lg">
           <h2 className="text-3xl font-bold text-cyan-400 mb-2 text-center">历史重要事件</h2>
-          <p className="text-gray-400 mb-6 text-center">记住真实重要事件的准确年份，答错的事件按间隔重复安排复习</p>
+          <p className="text-gray-400 mb-6 text-center">选一个主题专注学习：记住真实重要事件的准确年份，答错的事件按间隔重复安排复习</p>
 
           <div className="bg-gray-900 rounded-xl p-6 border border-gray-800 space-y-5">
-            <SyncPanel stats={stats} sync={sync} onSync={startSync} />
-
-            <OptionGroup label="范围" value={config.scope} onChange={scope => setConfig(c => ({ ...c, scope }))} options={SCOPES} />
+            <TopicPicker topics={stats?.topics ?? []} value={topic} onChange={changeTopic} />
+            <SyncPanel stats={stats} sync={sync} selected={syncTopics} onToggle={toggleSyncTopic} onSync={startSync} />
 
             <div>
               <label className="block text-sm text-gray-400 mb-2" htmlFor="dates-category">分类</label>
@@ -300,10 +351,9 @@ export default function DatesTrainer() {
           <div className="bg-gray-900 rounded-xl p-6 border border-gray-800 space-y-5 mt-6">
             <div>
               <h3 className="text-lg font-bold text-cyan-300">巩固练习</h3>
-              <p className="text-xs text-gray-500 mt-1">打乱顺序测验最近学过的事件，趁还没忘记时巩固。</p>
+              <p className="text-xs text-gray-500 mt-1">打乱顺序测验本主题最近学过的事件，趁还没忘记时巩固。</p>
             </div>
             <OptionGroup label="最近学过" value={practice.days} onChange={days => setPractice(p => ({ ...p, days }))} options={PRACTICE_DAYS} />
-            <OptionGroup label="范围" value={practice.scope} onChange={scope => setPractice(p => ({ ...p, scope }))} options={SCOPES} />
             <OptionGroup label="目的" value={practice.purpose} onChange={purpose => setPractice(p => ({ ...p, purpose }))} options={PURPOSES} />
             <p className="text-xs text-gray-500 -mt-3">
               {practice.purpose === 'LEARN'
@@ -347,7 +397,7 @@ export default function DatesTrainer() {
                   <div className="flex-1 min-w-0">
                     <div className="text-white font-medium">{e.title}</div>
                     {e.description && e.description !== e.title && <div className="text-sm text-gray-400 mt-1">{e.description}</div>}
-                    <div className="text-xs text-gray-600 mt-1">{e.category}{e.china ? ' · 中国史' : ''}</div>
+                    <div className="text-xs text-gray-600 mt-1">{e.category} · {topicNames(e.topics, stats?.topics)}</div>
                   </div>
                   <button onClick={() => toggleKnown(e.wikidataId)}
                     className={`shrink-0 text-xs px-2 py-1 rounded ${isKnown ? 'bg-cyan-800 text-cyan-200' : 'bg-gray-800 text-gray-400 hover:text-gray-200'}`}>

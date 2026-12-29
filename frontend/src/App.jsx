@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { onApiError } from './api'
-import { VISIBLE_NAV_ITEMS } from './constants/modules'
+import { NAV_SECTIONS } from './constants/modules'
 import { useHashRoute } from './hooks/useHashRoute'
 
 const PAGES = {
@@ -21,7 +21,9 @@ const PAGES = {
   textMemory: lazy(() => import('./modules/TextMemory')),
   binary: lazy(() => import('./modules/BinaryDigits')),
   dates: lazy(() => import('./modules/DatesTrainer')),
-  palace: lazy(() => import('./modules/PalaceGallery')),
+  knowledge: lazy(() => import('./modules/KnowledgeCards')),
+  palace: lazy(() => import('./modules/MemoryPalace')),
+  warmup: lazy(() => import('./modules/WarmupTrainer')),
   challenge: lazy(() => import('./modules/ChallengeAchievements')),
 }
 
@@ -31,6 +33,34 @@ function Loading() {
   return (
     <div className="flex items-center justify-center h-full">
       <div className="text-cyan-400 text-xl animate-pulse">加载中...</div>
+    </div>
+  )
+}
+
+function NavEntry({ item, active, subView, navigate }) {
+  const subButton = (selected) => `flex-1 text-xs py-1.5 rounded-md transition-colors ${
+    selected ? 'bg-cyan-800/50 text-cyan-300' : 'text-gray-500 hover:text-gray-300'
+  }`
+  return (
+    <div>
+      <button
+        onClick={() => navigate(item.id)}
+        aria-current={active ? 'page' : undefined}
+        className={`w-full text-left px-4 py-2.5 rounded-lg transition-all duration-200 ${
+          active ? 'bg-cyan-900/40 text-cyan-300 border border-cyan-700' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
+        }`}
+      >
+        <span className="text-lg mr-2" aria-hidden="true">{item.icon}</span>
+        <span className="text-sm font-medium">{item.name}</span>
+      </button>
+
+      {/* 编码模块的子导航：训练 / 配置编码 */}
+      {item.hasConfig && active && (
+        <div className="flex mt-1 ml-4 gap-1">
+          <button onClick={() => navigate(item.id)} className={subButton(!subView)}>训练</button>
+          <button onClick={() => navigate(`${item.id}/config`)} className={subButton(subView === 'config')}>配置编码</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -65,47 +95,15 @@ export default function App() {
           <h1 className="text-xl font-bold text-cyan-400">⚡ 闪电记忆大师</h1>
           <p className="text-xs text-gray-500 mt-1">Lightning Memory Master</p>
         </div>
-        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-          {VISIBLE_NAV_ITEMS.map((m) => (
-            <div key={m.id}>
-              <button
-                onClick={() => navigate(m.id)}
-                aria-current={activeModule === m.id ? 'page' : undefined}
-                className={`w-full text-left px-4 py-3 rounded-lg transition-all duration-200 ${
-                  activeModule === m.id
-                    ? 'bg-cyan-900/40 text-cyan-300 border border-cyan-700'
-                    : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
-                }`}
-              >
-                <span className="text-lg mr-2" aria-hidden="true">{m.icon}</span>
-                <span className="text-sm font-medium">{m.name}</span>
-              </button>
-
-              {/* 编码模块的子导航：训练 / 配置编码 */}
-              {m.hasConfig && activeModule === m.id && (
-                <div className="flex mt-1 ml-4 gap-1">
-                  <button
-                    onClick={() => navigate(m.id)}
-                    className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${
-                      !subView
-                        ? 'bg-cyan-800/50 text-cyan-300'
-                        : 'text-gray-500 hover:text-gray-300'
-                    }`}
-                  >
-                    训练
-                  </button>
-                  <button
-                    onClick={() => navigate(`${m.id}/config`)}
-                    className={`flex-1 text-xs py-1.5 rounded-md transition-colors ${
-                      subView === 'config'
-                        ? 'bg-cyan-800/50 text-cyan-300'
-                        : 'text-gray-500 hover:text-gray-300'
-                    }`}
-                  >
-                    配置编码
-                  </button>
-                </div>
-              )}
+        <nav className="flex-1 p-4 space-y-4 overflow-y-auto">
+          {NAV_SECTIONS.map(section => (
+            <div key={section.id} role="group" aria-label={section.name}>
+              <div className="px-4 mb-1 text-[11px] font-semibold tracking-wider text-gray-600">{section.name}</div>
+              <div className="space-y-1">
+                {section.items.map(m => (
+                  <NavEntry key={m.id} item={m} active={activeModule === m.id} subView={subView} navigate={navigate} />
+                ))}
+              </div>
             </div>
           ))}
         </nav>

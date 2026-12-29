@@ -3,10 +3,16 @@ package com.memory.entity;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * One real historical event in the dates question bank, synced from Wikidata / Wikipedia "On this day".
- * Identified by its Wikidata item so repeated syncs update instead of duplicating.
+ * Keyed by its Wikidata item, plus a suffix when one item stands for several events (e.g. "Q9683-END", a dynasty's end),
+ * so repeated syncs update instead of duplicating.
  */
 @Entity
 @Table(name = "history_events", indexes = @Index(name = "idx_history_status_importance", columnList = "status, importance"))
@@ -45,8 +51,9 @@ public class HistoryEvent {
     @Column(nullable = false, length = 30)
     private String category;
 
-    @Column(nullable = false)
-    private Boolean china = false;
+    /** Comma separated keys of the learning topics the event belongs to, e.g. "CHINA,WORLD" (see HistoryTopics). */
+    @Column(length = 200)
+    private String topics;
 
     /** Comma separated sources, e.g. "WIKIDATA,ONTHISDAY". */
     @Column(nullable = false, length = 40)
@@ -88,8 +95,21 @@ public class HistoryEvent {
     public void setImportance(Integer importance) { this.importance = importance; }
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
-    public Boolean getChina() { return china; }
-    public void setChina(Boolean china) { this.china = china; }
+    public String getTopics() { return topics; }
+    public void setTopics(String topics) { this.topics = topics; }
+
+    public Set<String> getTopicSet() {
+        if (topics == null || topics.isBlank()) return new TreeSet<>();
+        return Arrays.stream(topics.split(",")).filter(t -> !t.isBlank()).collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    public void setTopicSet(Collection<String> keys) {
+        this.topics = String.join(",", new TreeSet<>(keys));
+    }
+
+    public boolean hasTopic(String key) {
+        return getTopicSet().contains(key);
+    }
     public String getSource() { return source; }
     public void setSource(String source) { this.source = source; }
     public String getParentWikidataId() { return parentWikidataId; }

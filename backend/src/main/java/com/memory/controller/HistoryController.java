@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+import static com.memory.dto.HistoryDtos.EVENT_KEY;
+
 /** Question bank of important real historical events (synced from Wikidata / Wikipedia). */
 @RestController
 @RequestMapping("/api/history")
@@ -28,21 +30,22 @@ public class HistoryController {
     }
 
     @GetMapping("/stats")
-    public Result<Stats> stats() {
-        return Result.success(historyService.stats());
+    public Result<Stats> stats(@RequestParam(defaultValue = "ALL") String topic) {
+        return Result.success(historyService.stats(topic));
     }
 
     @GetMapping("/round")
     public Result<Round> round(@RequestParam(defaultValue = "10") @Min(1) @Max(50) int count,
-                               @RequestParam(defaultValue = "ALL") Scope scope,
+                               @RequestParam(defaultValue = "ALL") String topic,
                                @RequestParam(required = false) String category,
                                @RequestParam(defaultValue = "false") boolean exactDay) {
-        return Result.success(historyService.round(count, scope, category, exactDay));
+        return Result.success(historyService.round(count, topic, category, exactDay));
     }
 
     @GetMapping("/due")
-    public Result<List<EventView>> due(@RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
-        return Result.success(historyService.due(limit));
+    public Result<List<EventView>> due(@RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
+                                       @RequestParam(defaultValue = "ALL") String topic) {
+        return Result.success(historyService.due(limit, topic));
     }
 
     @PostMapping("/answers")
@@ -52,38 +55,39 @@ public class HistoryController {
     }
 
     @PutMapping("/events/{wikidataId}/status")
-    public Result<EventView> updateStatus(@PathVariable @Pattern(regexp = "Q\\d+") String wikidataId,
+    public Result<EventView> updateStatus(@PathVariable @Pattern(regexp = EVENT_KEY) String wikidataId,
                                           @RequestBody @Valid StatusUpdate body) {
         return Result.success(historyService.updateStatus(wikidataId, body.status()));
     }
 
     @GetMapping("/events")
     public Result<LibraryPage> library(@RequestParam(defaultValue = "ALL") LibraryFilter filter,
-                                       @RequestParam(defaultValue = "ALL") Scope scope,
+                                       @RequestParam(defaultValue = "ALL") String topic,
                                        @RequestParam(required = false) String q,
                                        @RequestParam(defaultValue = "0") @Min(0) int page,
                                        @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return Result.success(historyService.library(filter, scope, q, page, size));
+        return Result.success(historyService.library(filter, topic, q, page, size));
     }
 
     @DeleteMapping("/events/{wikidataId}/progress")
-    public Result<Void> resetProgress(@PathVariable @Pattern(regexp = "Q\\d+") String wikidataId) {
+    public Result<Void> resetProgress(@PathVariable @Pattern(regexp = EVENT_KEY) String wikidataId) {
         historyService.resetProgress(wikidataId);
         return Result.success(null);
     }
 
     @GetMapping("/recent")
     public Result<List<EventView>> recent(@RequestParam(defaultValue = "7") @Min(1) @Max(365) int days,
-                                          @RequestParam(defaultValue = "ALL") Scope scope,
+                                          @RequestParam(defaultValue = "ALL") String topic,
                                           @RequestParam(defaultValue = "false") boolean includeKnown,
                                           @RequestParam(defaultValue = "false") boolean wrongOnly,
                                           @RequestParam(defaultValue = "100") @Min(1) @Max(500) int limit) {
-        return Result.success(historyService.recent(days, scope, includeKnown, wrongOnly, limit));
+        return Result.success(historyService.recent(days, topic, includeKnown, wrongOnly, limit));
     }
 
+    /** Syncs the given topics; without a body (or with an empty list) all topics. */
     @PostMapping("/sync")
-    public Result<HistoryEventSyncService.SyncStatus> sync() {
-        return Result.success(syncService.start());
+    public Result<HistoryEventSyncService.SyncStatus> sync(@RequestBody(required = false) SyncRequest body) {
+        return Result.success(syncService.start(body == null ? List.of() : body.topics()));
     }
 
     @GetMapping("/sync/status")

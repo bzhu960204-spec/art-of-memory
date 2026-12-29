@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
-import { formatEventDate } from '../../utils/history'
+import { formatEventDate, topicNames } from '../../utils/history'
 
 const PAGE_SIZE = 20
 const FILTERS = [
@@ -15,15 +15,10 @@ const STATUSES = [
   { value: 'UNIMPORTANT', label: '不重要' },
   { value: 'WRONG', label: '数据有误' },
 ]
-const SCOPES = [
-  { value: 'ALL', label: '全部范围' },
-  { value: 'CHINA', label: '中国史' },
-  { value: 'WORLD', label: '世界史' },
-]
 
 function Tabs({ options, value, onChange }) {
   return (
-    <div className="flex gap-1">
+    <div className="flex flex-wrap gap-1">
       {options.map(o => (
         <button key={o.value} onClick={() => onChange(o.value)} aria-pressed={value === o.value}
           className={`px-3 py-1.5 rounded-lg text-sm ${value === o.value ? 'bg-cyan-700 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}>
@@ -34,7 +29,7 @@ function Tabs({ options, value, onChange }) {
   )
 }
 
-function LibraryRow({ item, onChanged }) {
+function LibraryRow({ item, topics, onChanged }) {
   const { event: e, status, learnedAt, dueDate, knownBefore } = item
 
   const setStatus = (next) => {
@@ -52,7 +47,7 @@ function LibraryRow({ item, onChanged }) {
       <div className="flex-1 min-w-0">
         <div className="text-white">{e.title}</div>
         <div className="text-xs text-gray-500 mt-1">
-          {e.category}{e.china ? ' · 中国史' : ''}
+          {e.category} · {topicNames(e.topics, topics)}
           {learnedAt
             ? ` · 学于 ${learnedAt.slice(0, 10)} · 下次复习 ${dueDate}${knownBefore ? ' · 已熟知' : ''}`
             : ' · 未学'}
@@ -75,9 +70,9 @@ function LibraryRow({ item, onChanged }) {
 }
 
 /** Browses the whole question bank to correct flags and learning progress. */
-export default function EventLibrary({ onClose }) {
+export default function EventLibrary({ topics = [], initialTopic = 'ALL', onClose }) {
   const [filter, setFilter] = useState('ALL')
-  const [scope, setScope] = useState('ALL')
+  const [topic, setTopic] = useState(initialTopic)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [data, setData] = useState(null)
@@ -86,7 +81,7 @@ export default function EventLibrary({ onClose }) {
   useEffect(() => {
     let cancelled = false
     const id = setTimeout(() => {
-      api.getHistoryLibrary({ filter, scope, q: query.trim(), page, size: PAGE_SIZE }).then(d => {
+      api.getHistoryLibrary({ filter, topic, q: query.trim(), page, size: PAGE_SIZE }).then(d => {
         if (cancelled) return
         // A change can shrink the filtered list (e.g. un-flagging on the "不重要" tab): go back to the last page
         if (d.items.length === 0 && page > 0) setPage(Math.max(0, Math.ceil(d.total / PAGE_SIZE) - 1))
@@ -97,7 +92,7 @@ export default function EventLibrary({ onClose }) {
       cancelled = true
       clearTimeout(id)
     }
-  }, [filter, scope, query, page, version])
+  }, [filter, topic, query, page, version])
 
   const reload = () => setVersion(v => v + 1)
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
@@ -113,14 +108,15 @@ export default function EventLibrary({ onClose }) {
 
         <div className="flex flex-wrap gap-3 mb-4">
           <Tabs options={FILTERS} value={filter} onChange={v => { setFilter(v); setPage(0) }} />
-          <Tabs options={SCOPES} value={scope} onChange={v => { setScope(v); setPage(0) }} />
+          <Tabs options={[{ value: 'ALL', label: '全部主题' }, ...topics.map(t => ({ value: t.key, label: t.name }))]} value={topic}
+            onChange={v => { setTopic(v); setPage(0) }} />
           <input aria-label="搜索事件" value={query} placeholder="搜索标题或年份"
             onChange={e => { setQuery(e.target.value); setPage(0) }}
             className="flex-1 min-w-48 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-gray-200 focus:border-cyan-500 focus:outline-none" />
         </div>
 
         <div className="space-y-2 mb-4">
-          {data?.items.map(item => <LibraryRow key={item.event.wikidataId} item={item} onChanged={reload} />)}
+          {data?.items.map(item => <LibraryRow key={item.event.wikidataId} item={item} topics={topics} onChanged={reload} />)}
           {data && data.items.length === 0 && <p className="text-gray-500 text-center py-8">没有符合条件的事件。</p>}
         </div>
 

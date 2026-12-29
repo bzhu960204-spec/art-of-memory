@@ -3,11 +3,15 @@ import { usePersistentState } from '../hooks/usePersistentState'
 import { useTrainingSession, PHASES, TRAIN_MODES } from '../hooks/useTrainingSession'
 import { ModeToggle, OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
 import { GradedRows, MemorizeRows, RecallRows } from '../components/DigitSheet'
+import { LociReport, PalacePicker, RowLociBadges, RowLociRange } from '../components/palace/PalaceTraining'
+import { usePalaceRoute } from '../hooks/usePalaceRoute'
 import { scoreRows } from '../utils/scoring'
+import { attributeToLoci, gradedRowItems, lociNeeded } from '../utils/loci'
 import NumberMemory from './NumberMemory'
 
 const ROW_LENGTH = 40
 const DIGIT = /^\d$/
+const PER_LOCUS_OPTIONS = [2, 3, 4, 6, 8].map(n => ({ value: n, label: `${n}位` }))
 const FORMATS = [
   { value: 'SPEED', label: '⚡ 快速数字' },
   { value: 'MARATHON', label: '🏃 马拉松' },
@@ -41,35 +45,40 @@ function FormatTabs({ format, onChange }) {
 
 function RowNumbers({ format, tabs }) {
   const [config, setConfig] = usePersistentState('numbers.config',
-    { mode: TRAIN_MODES.PRACTICE, rows: 5, memorizeTime: 300, marathonMinutes: 15, group: 2 })
+    { mode: TRAIN_MODES.PRACTICE, rows: 5, memorizeTime: 300, marathonMinutes: 15, group: 2, palaceId: null, perLocus: 4 })
   const [rows, setRows] = useState([])
   const [answers, setAnswers] = useState([])
   const session = useTrainingSession({ moduleType: 'NUMBERS', onRecallTimeout: () => submit() })
+  const palace = usePalaceRoute(config.palaceId)
   const marathon = format === 'MARATHON'
   const isCompetition = !marathon && config.mode === TRAIN_MODES.COMPETITION
   // Large sheets are only partly attempted, so accuracy is measured on what was attempted
   const oversized = marathon || isCompetition
+  const rowCount = marathon ? marathonRows(config.marathonMinutes) : isCompetition ? SPEED_COMPETITION.rows : config.rows
+  const perLocus = config.perLocus
 
   const start = () => {
-    let count, timing
+    let timing
     if (marathon) {
-      count = marathonRows(config.marathonMinutes)
       timing = { memorizeSeconds: config.marathonMinutes * 60, recallSeconds: config.marathonMinutes * 120, mode: TRAIN_MODES.PRACTICE }
     } else if (isCompetition) {
-      count = SPEED_COMPETITION.rows
       timing = { memorizeSeconds: SPEED_COMPETITION.memorizeSeconds, recallSeconds: SPEED_COMPETITION.recallSeconds, mode: TRAIN_MODES.COMPETITION }
     } else {
-      count = config.rows
       timing = { memorizeSeconds: config.memorizeTime, mode: TRAIN_MODES.PRACTICE }
     }
-    setRows(generateRows(count))
-    setAnswers(new Array(count).fill(''))
+    palace.begin()
+    setRows(generateRows(rowCount))
+    setAnswers(new Array(rowCount).fill(''))
     session.start(timing)
   }
 
   const submit = () => {
     const graded = scoreRows(rows, answers)
     const totalItems = oversized ? graded.attemptedItems : graded.totalItems
+    const lociReport = palace.route
+      ? attributeToLoci(gradedRowItems(rows, answers, graded.rows, { perLocus }), palace.route.loci)
+      : []
+    palace.record(lociReport)
     session.finish({
       accuracyRate: totalItems > 0 ? graded.correctItems / totalItems : 0,
       totalItems,
@@ -78,6 +87,7 @@ function RowNumbers({ format, tabs }) {
       expected: rows,
       answers,
       oversized,
+      lociReport,
     })
   }
 
@@ -120,6 +130,12 @@ function RowNumbers({ format, tabs }) {
           <OptionGroup label="分组显示" value={config.group} onChange={group => setConfig(c => ({ ...c, group }))}
             options={[{ value: 2, label: '2位（物品编码）' }, { value: 3, label: '3位' }, { value: 4, label: '4位' }]} />
 
+          <PalacePicker palaces={palace.palaces} palaceId={config.palaceId}
+            onChange={palaceId => setConfig(c => ({ ...c, palaceId }))}
+            needed={lociNeeded(rowCount * ROW_LENGTH, perLocus)}
+            perLocus={{ label: '每个地点放', value: perLocus, options: PER_LOCUS_OPTIONS,
+              onChange: n => setConfig(c => ({ ...c, perLocus: n })) }} />
+
           <PrimaryButton onClick={start} className="w-full text-lg">开始训练</PrimaryButton>
         </div>
       </div>
@@ -131,8 +147,12 @@ function RowNumbers({ format, tabs }) {
       <div className="flex flex-col items-center p-6">
         <div className="w-full max-w-4xl">
           <PhaseHeader title="记忆阶段" remaining={session.memorizeRemaining} actionLabel="记完了" onAction={session.enterRecall} />
-          <p className="text-xs text-gray-500 mb-3">点击某一行可以高亮，帮助定位当前进度。</p>
-          <MemorizeRows rows={rows} group={config.group} />
+          <p className="text-xs text-gray-500 mb-3">
+            点击某一行可以高亮，帮助定位当前进度{palace.route ? `；每个地点放 ${perLocus} 位，高亮行下方列出这一行用到的地点` : ''}。
+          </p>
+          <MemorizeRows rows={rows} group={config.group}
+            rowAside={palace.route ? (i) => <RowLociRange row={i} rowLength={ROW_LENGTH} perLocus={perLocus} /> : undefined}
+            rowDetail={palace.route ? (i) => <RowLociBadges route={palace.route} row={i} rowLength={ROW_LENGTH} perLocus={perLocus} /> : undefined} />
         </div>
       </div>
     )
@@ -169,6 +189,7 @@ function RowNumbers({ format, tabs }) {
           { label: '全对行数', value: perfectRows, color: 'text-blue-400' },
           { label: '记忆用时', value: `${result.memorizeSeconds}s`, color: 'text-gray-200' },
         ]} />
+        <LociReport route={palace.route} report={result.lociReport} itemLabel="位" />
         <div className="w-full max-w-4xl mb-8">
           <GradedRows expected={result.expected} answers={result.answers} graded={result.graded} group={config.group}
             onlyAttempted={result.oversized} />

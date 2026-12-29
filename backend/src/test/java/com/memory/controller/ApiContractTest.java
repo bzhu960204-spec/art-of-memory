@@ -225,7 +225,9 @@ class ApiContractTest {
                 .andExpect(jsonPath("$.srsCards").isArray())
                 .andExpect(jsonPath("$.achievements").isArray())
                 .andExpect(jsonPath("$.dailyChallenges").isArray())
-                .andExpect(jsonPath("$.palaceImages").isArray());
+                .andExpect(jsonPath("$.palaceImages").isArray())
+                .andExpect(jsonPath("$.memoryPalaces").isArray())
+                .andExpect(jsonPath("$.palaceLoci").isArray());
     }
 
     private void record(String module, double accuracy, Integer avgMs, int items) {

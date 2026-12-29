@@ -14,7 +14,10 @@ public final class HistoryDtos {
     private HistoryDtos() {
     }
 
-    public enum Scope { ALL, CHINA, WORLD }
+    /** Learning topic filter value meaning "all topics". */
+    public static final String ALL_TOPICS = "ALL";
+    /** Event key: a Wikidata id, optionally with a suffix (e.g. "Q9683-END"). */
+    public static final String EVENT_KEY = "Q\\d+(-[A-Z]+)?";
 
     public enum Outcome {
         CORRECT,
@@ -25,10 +28,10 @@ public final class HistoryDtos {
 
     /** year uses historical numbering (negative = BC); month/day are null unless the exact day is known. */
     public record EventView(String wikidataId, String title, String description, int year, Integer month, Integer day,
-                            int importance, String category, boolean china) {
+                            int importance, String category, List<String> topics) {
         public static EventView of(HistoryEvent e) {
             return new EventView(e.getWikidataId(), e.getTitle(), e.getDescription(), e.getYear(), e.getMonth(), e.getDay(),
-                    e.getImportance(), e.getCategory(), Boolean.TRUE.equals(e.getChina()));
+                    e.getImportance(), e.getCategory(), List.copyOf(e.getTopicSet()));
         }
     }
 
@@ -39,10 +42,19 @@ public final class HistoryDtos {
     public record CategoryCount(String category, long count) {
     }
 
-    public record Stats(long active, long china, long hidden, long learned, long due, List<CategoryCount> categories) {
+    /** A learning topic with its number of active events. */
+    public record TopicCount(String key, String name, String description, long count) {
     }
 
-    public record Answer(@NotNull @Pattern(regexp = "Q\\d+") String wikidataId, @NotNull Outcome outcome) {
+    /** Counts within the selected topic; topics lists every topic. */
+    public record Stats(long active, long hidden, long learned, long due, List<CategoryCount> categories, List<TopicCount> topics) {
+    }
+
+    public record Answer(@NotNull @Pattern(regexp = EVENT_KEY) String wikidataId, @NotNull Outcome outcome) {
+    }
+
+    /** Topics to sync; empty = all. */
+    public record SyncRequest(List<String> topics) {
     }
 
     public record StatusUpdate(@NotNull HistoryEvent.Status status) {

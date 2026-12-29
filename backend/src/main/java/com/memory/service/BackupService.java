@@ -27,13 +27,18 @@ public class BackupService {
     private final PalaceImageRepository palaceImages;
     private final HistoryEventRepository historyEvents;
     private final CardCodeRepository cardCodes;
+    private final MemoryPalaceRepository memoryPalaces;
+    private final LocusRepository loci;
+    private final KnowledgeDeckRepository knowledgeDecks;
+    private final KnowledgeCardRepository knowledgeCards;
 
     public BackupService(TrainRecordRepository trainRecords, WrongItemRepository wrongItems,
                          ObjectCodeRepository objectCodes, PaoCodeRepository paoCodes, WordRepository words,
                          SrsCardRepository srsCards, AchievementRepository achievements,
                          StreakRecordRepository streaks, DailyChallengeRepository dailyChallenges,
                          PalaceImageRepository palaceImages, HistoryEventRepository historyEvents,
-                         CardCodeRepository cardCodes) {
+                         CardCodeRepository cardCodes, MemoryPalaceRepository memoryPalaces, LocusRepository loci,
+                         KnowledgeDeckRepository knowledgeDecks, KnowledgeCardRepository knowledgeCards) {
         this.trainRecords = trainRecords;
         this.wrongItems = wrongItems;
         this.objectCodes = objectCodes;
@@ -46,6 +51,10 @@ public class BackupService {
         this.palaceImages = palaceImages;
         this.historyEvents = historyEvents;
         this.cardCodes = cardCodes;
+        this.memoryPalaces = memoryPalaces;
+        this.loci = loci;
+        this.knowledgeDecks = knowledgeDecks;
+        this.knowledgeCards = knowledgeCards;
     }
 
     @Transactional(readOnly = true)
@@ -64,9 +73,14 @@ public class BackupService {
         data.put("streak", streaks.findFirstByOrderByIdAsc().orElse(null));
         data.put("dailyChallenges", dailyChallenges.findAll());
         data.put("palaceImages", palaceImages.findAll());
+        data.put("memoryPalaces", memoryPalaces.findAllByOrderByCreatedTimeAscIdAsc());
+        data.put("palaceLoci", loci.findAllByOrderByPalaceIdAscPositionAsc());
+        data.put("knowledgeDecks", knowledgeDecks.findAllByOrderByCreatedTimeAscIdAsc());
+        data.put("knowledgeCards", knowledgeCards.findAll());
         // The bank itself can be re-synced; only the user's flags on it are personal data
         data.put("historyEventFlags", historyEvents.findByStatusNot(HistoryEvent.Status.ACTIVE).stream()
-                .map(e -> Map.of("wikidataId", e.getWikidataId(), "title", e.getTitle(), "status", e.getStatus().name()))
+                .map(e -> Map.of("wikidataId", e.getWikidataId(), "title", e.getTitle(), "status", e.getStatus().name(),
+                        "topics", e.getTopicSet()))
                 .toList());
         return data;
     }

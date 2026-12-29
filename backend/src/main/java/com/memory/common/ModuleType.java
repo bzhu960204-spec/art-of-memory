@@ -20,7 +20,10 @@ public enum ModuleType {
     SPOKEN("听记数字"),
     IMAGES("抽象图形"),
     CARD_CODE("扑克编码"),
-    BINARY_CODE("二进制编码");
+    BINARY_CODE("二进制编码"),
+    /** N-back and Corsi blocks; always practice mode, so never part of the competition personal bests. */
+    WARMUP("工作记忆热身"),
+    KNOWLEDGE("知识卡片");
 
     // Order must stay stable so that past dates keep resolving to the same module (do not add modules here either:
     // the module of a date is picked by day-of-year modulo the list size)

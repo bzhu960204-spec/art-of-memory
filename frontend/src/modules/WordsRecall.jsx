@@ -3,6 +3,9 @@ import { api } from '../api'
 import { usePersistentState } from '../hooks/usePersistentState'
 import { useTrainingSession, PHASES, TRAIN_MODES } from '../hooks/useTrainingSession'
 import { ModeToggle, OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
+import { LociReport, LocusBadge, PalacePicker } from '../components/palace/PalaceTraining'
+import { usePalaceRoute } from '../hooks/usePalaceRoute'
+import { attributeToLoci, gradedRowItems, lociNeeded } from '../utils/loci'
 import { scoreRows } from '../utils/scoring'
 
 const COLUMN = 20
@@ -21,14 +24,16 @@ function toColumns(list) {
 
 export default function WordsRecall() {
   const [config, setConfig] = usePersistentState('words.v2.config',
-    { mode: TRAIN_MODES.PRACTICE, style: 'LIST', count: 40, memorizeTime: 120, interval: 2 })
+    { mode: TRAIN_MODES.PRACTICE, style: 'LIST', count: 40, memorizeTime: 120, interval: 2, palaceId: null, perLocus: 2 })
   const [words, setWords] = useState([])
   const [answers, setAnswers] = useState([])
   const [flashInterval, setFlashInterval] = useState(0)
   const inputRefs = useRef([])
   const session = useTrainingSession({ moduleType: 'WORDS', onRecallTimeout: () => submit() })
+  const palace = usePalaceRoute(config.palaceId)
   const isCompetition = config.mode === TRAIN_MODES.COMPETITION
   const flash = !isCompetition && config.style === 'FLASH'
+  const perLocus = config.perLocus
 
   const start = async () => {
     const count = isCompetition ? COMPETITION.count : config.count
@@ -38,6 +43,7 @@ export default function WordsRecall() {
     } catch {
       return
     }
+    palace.begin()
     setWords(list)
     setAnswers(new Array(list.length).fill(''))
     setFlashInterval(flash ? config.interval : 0)
@@ -52,6 +58,10 @@ export default function WordsRecall() {
     const graded = scoreRows(toColumns(words), toColumns(answers), { equals: sameWord })
     // The competition list is deliberately long, so accuracy is measured on what was attempted
     const totalItems = session.mode === TRAIN_MODES.COMPETITION ? graded.attemptedItems : graded.totalItems
+    const lociReport = palace.route
+      ? attributeToLoci(gradedRowItems(toColumns(words), toColumns(answers), graded.rows, { perLocus, equals: sameWord }), palace.route.loci)
+      : []
+    palace.record(lociReport)
     session.finish({
       accuracyRate: totalItems > 0 ? graded.correctItems / totalItems : 0,
       totalItems,
@@ -59,6 +69,7 @@ export default function WordsRecall() {
       graded,
       words,
       answers,
+      lociReport,
     })
   }
 
@@ -89,6 +100,11 @@ export default function WordsRecall() {
               )}
             </>
           )}
+          <PalacePicker palaces={palace.palaces} palaceId={config.palaceId}
+            onChange={palaceId => setConfig(c => ({ ...c, palaceId }))}
+            needed={lociNeeded(isCompetition ? COMPETITION.count : config.count, perLocus)}
+            perLocus={{ label: '每个地点放', value: perLocus, options: [1, 2, 3].map(n => ({ value: n, label: `${n}个词` })),
+              onChange: n => setConfig(c => ({ ...c, perLocus: n })) }} />
           <PrimaryButton onClick={start} className="w-full text-lg">开始训练</PrimaryButton>
         </div>
       </div>
@@ -105,7 +121,9 @@ export default function WordsRecall() {
           <div className="bg-cyan-500 h-2 rounded-full transition-all duration-300" style={{ width: `${((index + 1) / words.length) * 100}%` }} />
         </div>
         <div className="text-7xl font-bold text-white">{words[index]}</div>
-        <p className="text-gray-500 mt-8 text-sm">专注记忆，将词语挂载到你的记忆桩上</p>
+        {palace.route
+          ? <LocusBadge route={palace.route} index={Math.floor(index / perLocus)} className="mt-8 text-base" />
+          : <p className="text-gray-500 mt-8 text-sm">专注记忆，将词语挂载到你的记忆桩上</p>}
       </div>
     )
   }
@@ -119,12 +137,19 @@ export default function WordsRecall() {
             {toColumns(words).map((column, c) => (
               <div key={c} className="bg-gray-900 rounded-xl border border-gray-800 p-3 w-44">
                 <div className="text-xs text-gray-500 mb-2">第 {c + 1} 列</div>
-                {column.map((word, k) => (
-                  <div key={k} className="flex gap-2 py-0.5">
-                    <span className="text-gray-600 font-mono text-xs w-8 text-right pt-1">{c * COLUMN + k + 1}</span>
-                    <span className="text-white text-lg">{word}</span>
-                  </div>
-                ))}
+                {column.map((word, k) => {
+                  const i = c * COLUMN + k
+                  const locus = palace.route && i % perLocus === 0 ? palace.route.loci[i / perLocus] : null
+                  return (
+                    <div key={k}>
+                      {locus && <div className="text-[11px] text-amber-300/80 pl-10 pt-1 truncate">📍{i / perLocus + 1} {locus.name}</div>}
+                      <div className="flex gap-2 py-0.5">
+                        <span className="text-gray-600 font-mono text-xs w-8 text-right pt-1">{i + 1}</span>
+                        <span className="text-white text-lg">{word}</span>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             ))}
           </div>
@@ -184,6 +209,7 @@ export default function WordsRecall() {
           { label: '正确率', value: `${Math.round(result.accuracyRate * 100)}%`, color: 'text-blue-400' },
           { label: '记忆用时', value: `${result.memorizeSeconds}s`, color: 'text-gray-200' },
         ]} />
+        <LociReport route={palace.route} report={result.lociReport} itemLabel="个词" />
         <div className="flex flex-wrap gap-4 justify-center w-full max-w-5xl mb-8">
           {toColumns(result.words).map((column, c) => {
             const r = graded.rows[c]

@@ -3,13 +3,18 @@ import { usePersistentState } from '../hooks/usePersistentState'
 import { useTrainingSession, PHASES, TRAIN_MODES } from '../hooks/useTrainingSession'
 import { ModeToggle, OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
 import { AbstractImage } from '../components/AbstractImage'
+import { LociReport, LocusBadge, PalacePicker } from '../components/palace/PalaceTraining'
+import { usePalaceRoute } from '../hooks/usePalaceRoute'
 import { createImageSpec } from '../utils/abstractImages'
+import { attributeToLoci, imageRowItems } from '../utils/loci'
 import { shuffle } from '../utils/random'
 import { scoreImageRows } from '../utils/scoring'
 
 const ROW_SIZE = 5
 // WMC abstract images: 5 min memorize, 15 min recall; a wrong row costs a point
 const COMPETITION = { rows: 30, memorizeSeconds: 300, recallSeconds: 900 }
+// One image per locus, or a whole row (linked into a story) per locus
+const PER_LOCUS_OPTIONS = [{ value: 1, label: '1个图形' }, { value: ROW_SIZE, label: `一行（${ROW_SIZE}个）` }]
 
 /** Next free position for a click: the smallest original position not chosen yet in the row. */
 function nextPosition(row) {
@@ -18,17 +23,23 @@ function nextPosition(row) {
 }
 
 export default function AbstractImages() {
-  const [config, setConfig] = usePersistentState('images.config', { mode: TRAIN_MODES.PRACTICE, rows: 5, memorizeTime: 120 })
+  const [config, setConfig] = usePersistentState('images.config',
+    { mode: TRAIN_MODES.PRACTICE, rows: 5, memorizeTime: 120, palaceId: null, perLocus: ROW_SIZE })
   const [rows, setRows] = useState([])
   // order[i][k]: original position of the k-th image shown in recall row i
   const [order, setOrder] = useState([])
   // answers[i][k]: original position the user gave the k-th shown image (null = not chosen yet)
   const [answers, setAnswers] = useState([])
   const session = useTrainingSession({ moduleType: 'IMAGES', onRecallTimeout: () => submit() })
+  const palace = usePalaceRoute(config.palaceId)
   const isCompetition = config.mode === TRAIN_MODES.COMPETITION
+  const rowCount = isCompetition ? COMPETITION.rows : config.rows
+  const perLocus = config.perLocus
+  const lociPerRow = Math.ceil(ROW_SIZE / perLocus)
 
   const start = () => {
-    const count = isCompetition ? COMPETITION.rows : config.rows
+    palace.begin()
+    const count = rowCount
     setRows(Array.from({ length: count }, () => Array.from({ length: ROW_SIZE }, () => createImageSpec())))
     setOrder(Array.from({ length: count }, () => shuffle([...Array(ROW_SIZE).keys()])))
     setAnswers(Array.from({ length: count }, () => new Array(ROW_SIZE).fill(null)))
@@ -48,6 +59,10 @@ export default function AbstractImages() {
     const competition = session.mode === TRAIN_MODES.COMPETITION
     const graded = scoreImageRows(order, answers, { penalty: competition })
     const totalItems = competition ? graded.attemptedImages : rows.length * ROW_SIZE
+    const lociReport = palace.route
+      ? attributeToLoci(imageRowItems(order, answers, graded.rows, perLocus), palace.route.loci)
+      : []
+    palace.record(lociReport)
     session.finish({
       accuracyRate: totalItems > 0 ? graded.correctImages / totalItems : 0,
       totalItems,
@@ -56,6 +71,7 @@ export default function AbstractImages() {
       rows,
       order,
       answers,
+      lociReport,
     })
   }
 
@@ -81,6 +97,11 @@ export default function AbstractImages() {
             </>
           )}
           <p className="text-xs text-gray-500">技巧：给每个图形一个联想（像什么、什么质感），再把每行串成一个小故事。</p>
+          <PalacePicker palaces={palace.palaces} palaceId={config.palaceId}
+            onChange={palaceId => setConfig(c => ({ ...c, palaceId }))}
+            needed={rowCount * lociPerRow}
+            perLocus={{ label: '每个地点放', value: perLocus, options: PER_LOCUS_OPTIONS,
+              onChange: n => setConfig(c => ({ ...c, perLocus: n })) }} />
           <PrimaryButton onClick={start} className="w-full text-lg">开始训练</PrimaryButton>
         </div>
       </div>
@@ -97,8 +118,18 @@ export default function AbstractImages() {
               <div key={i} className="flex items-center gap-4 bg-gray-900 px-4 py-3 rounded-xl border border-gray-800">
                 <span className="text-gray-500 font-mono w-8 text-right">{i + 1}</span>
                 <div className="flex gap-3 flex-nowrap">
-                  {row.map((spec, k) => <AbstractImage key={k} spec={spec} size={72} />)}
+                  {row.map((spec, k) => (
+                    <div key={k} className="flex flex-col items-center gap-1">
+                      <AbstractImage spec={spec} size={72} />
+                      {palace.route && perLocus === 1 && (
+                        <span className="text-[11px] text-amber-300/80 max-w-[72px] truncate">
+                          📍{palace.route.loci[i * ROW_SIZE + k]?.name ?? '—'}
+                        </span>
+                      )}
+                    </div>
+                  ))}
                 </div>
+                {palace.route && perLocus === ROW_SIZE && <LocusBadge route={palace.route} index={i} className="text-xs" />}
               </div>
             ))}
           </div>
@@ -156,6 +187,7 @@ export default function AbstractImages() {
           { label: '图形正确率', value: `${Math.round(result.accuracyRate * 100)}%`, color: 'text-blue-400' },
           { label: '记忆用时', value: `${result.memorizeSeconds}s`, color: 'text-gray-200' },
         ]} />
+        <LociReport route={palace.route} report={result.lociReport} itemLabel="个图形" />
         <p className="text-xs text-gray-500 mb-3">每行按原来的顺序显示；角标是你给出的位置，红色表示错误。</p>
         <div className="w-full max-w-3xl space-y-3 mb-8">
           {result.rows.map((row, i) => {

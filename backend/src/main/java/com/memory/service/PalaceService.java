@@ -2,6 +2,7 @@ package com.memory.service;
 
 import com.memory.common.BusinessException;
 import com.memory.entity.PalaceImage;
+import com.memory.repository.LocusRepository;
 import com.memory.repository.PalaceImageRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -30,11 +31,13 @@ public class PalaceService {
     }
 
     private final PalaceImageRepository repository;
+    private final LocusRepository loci;
     private final Path uploadDir;
 
-    public PalaceService(PalaceImageRepository repository,
+    public PalaceService(PalaceImageRepository repository, LocusRepository loci,
                          @Value("${app.palace-upload-dir:./data/palaces}") String uploadPath) {
         this.repository = repository;
+        this.loci = loci;
         this.uploadDir = Paths.get(uploadPath).toAbsolutePath().normalize();
         try {
             Files.createDirectories(this.uploadDir);
@@ -105,6 +108,7 @@ public class PalaceService {
     public void delete(Long id) throws IOException {
         PalaceImage image = repository.findById(id).orElseThrow(() -> BusinessException.notFound("图片不存在"));
         Files.deleteIfExists(resolveInUploadDir(image.getFileName()));
+        loci.clearImage(id);
         repository.delete(image);
     }
 

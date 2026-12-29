@@ -71,6 +71,15 @@ export const api = {
   getPalaceList: () => request('/palaces/list'),
   uploadPalaceImage: (formData) => request('/palaces/upload', { method: 'POST', body: formData }, '上传失败'),
   deletePalaceImage: (id) => request(`/palaces/${id}`, { method: 'DELETE' }),
+  // Memory palaces (ordered loci used during training)
+  getMemoryPalaces: () => request('/memory-palaces'),
+  getMemoryPalace: (id) => request(`/memory-palaces/${id}`),
+  createMemoryPalace: (body) => request('/memory-palaces', { method: 'POST', body: JSON.stringify(body) }, '创建宫殿失败'),
+  updateMemoryPalace: (id, body) => request(`/memory-palaces/${id}`, { method: 'PUT', body: JSON.stringify(body) }, '保存宫殿失败'),
+  deleteMemoryPalace: (id) => request(`/memory-palaces/${id}`, { method: 'DELETE' }, '删除宫殿失败'),
+  putMemoryPalaceLoci: (id, loci) => request(`/memory-palaces/${id}/loci`, { method: 'PUT', body: JSON.stringify(loci) }, '保存地点失败'),
+  postMemoryPalaceUsage: (id, usage) => request(`/memory-palaces/${id}/usage`, { method: 'POST', body: JSON.stringify(usage) }, '地点桩统计保存失败'),
+  resetMemoryPalaceStats: (id) => request(`/memory-palaces/${id}/stats/reset`, { method: 'POST' }, '重置统计失败'),
   // Analytics
   getAnalyticsTrend: (days = 30, module) => request(`/analytics/trend?days=${days}${module ? `&module=${module}` : ''}`),
   getAnalyticsSummary: (days = 30) => request(`/analytics/summary?days=${days}`),
@@ -81,23 +90,38 @@ export const api = {
   getChallengeHistory: () => request('/challenge/daily/history'),
   getStreak: () => request('/challenge/streak'),
   getAchievements: () => request('/challenge/achievements'),
-  // History question bank (important real events)
-  getHistoryStats: () => request('/history/stats'),
-  getHistoryRound: ({ count, scope, category, exactDay }) => request(`/history/round?${new URLSearchParams({
-    count, scope, exactDay, ...(category ? { category } : {}),
+  // History question bank (important real events), filtered by learning topic ('ALL' = every topic)
+  getHistoryStats: (topic = 'ALL') => request(`/history/stats?topic=${topic}`),
+  getHistoryRound: ({ count, topic = 'ALL', category, exactDay }) => request(`/history/round?${new URLSearchParams({
+    count, topic, exactDay, ...(category ? { category } : {}),
   })}`),
-  getHistoryDue: (limit = 20) => request(`/history/due?limit=${limit}`),
+  getHistoryDue: (limit = 20, topic = 'ALL') => request(`/history/due?limit=${limit}&topic=${topic}`),
   postHistoryAnswers: (answers) => request('/history/answers', { method: 'POST', body: JSON.stringify(answers) }, '复习进度保存失败'),
   putHistoryStatus: (wikidataId, status) => request(`/history/events/${wikidataId}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
-  getHistoryLibrary: ({ filter, scope = 'ALL', q, page, size }) => request(`/history/events?${new URLSearchParams({
-    filter, scope, page, size, ...(q ? { q } : {}),
+  getHistoryLibrary: ({ filter, topic = 'ALL', q, page, size }) => request(`/history/events?${new URLSearchParams({
+    filter, topic, page, size, ...(q ? { q } : {}),
   })}`),
   deleteHistoryProgress: (wikidataId) => request(`/history/events/${wikidataId}/progress`, { method: 'DELETE' }, '重置学习进度失败'),
-  getHistoryRecent: ({ days, scope = 'ALL', includeKnown, wrongOnly, limit = 500 }) => request(`/history/recent?${new URLSearchParams({
-    days, scope, includeKnown, wrongOnly, limit,
+  getHistoryRecent: ({ days, topic = 'ALL', includeKnown, wrongOnly, limit = 500 }) => request(`/history/recent?${new URLSearchParams({
+    days, topic, includeKnown, wrongOnly, limit,
   })}`),
-  startHistorySync: () => request('/history/sync', { method: 'POST' }, '同步失败'),
+  startHistorySync: (topics = []) => request('/history/sync', { method: 'POST', body: JSON.stringify({ topics }) }, '同步失败'),
   getHistorySyncStatus: () => request('/history/sync/status'),
+  // Knowledge cards (question / answer decks with spaced repetition)
+  getKnowledgeDecks: () => request('/knowledge/decks'),
+  createKnowledgeDeck: (body) => request('/knowledge/decks', { method: 'POST', body: JSON.stringify(body) }, '创建卡组失败'),
+  updateKnowledgeDeck: (id, body) => request(`/knowledge/decks/${id}`, { method: 'PUT', body: JSON.stringify(body) }, '保存卡组失败'),
+  deleteKnowledgeDeck: (id) => request(`/knowledge/decks/${id}`, { method: 'DELETE' }, '删除卡组失败'),
+  getKnowledgeCards: (deckId) => request(`/knowledge/decks/${deckId}/cards`),
+  addKnowledgeCard: (deckId, body) => request(`/knowledge/decks/${deckId}/cards`, { method: 'POST', body: JSON.stringify(body) }, '添加卡片失败'),
+  importKnowledgeCards: (deckId, items) => request(`/knowledge/decks/${deckId}/import`, { method: 'POST', body: JSON.stringify(items) }, '导入失败'),
+  updateKnowledgeCard: (id, body) => request(`/knowledge/cards/${id}`, { method: 'PUT', body: JSON.stringify(body) }, '保存卡片失败'),
+  deleteKnowledgeCard: (id) => request(`/knowledge/cards/${id}`, { method: 'DELETE' }, '删除卡片失败'),
+  deleteKnowledgeProgress: (id) => request(`/knowledge/cards/${id}/progress`, { method: 'DELETE' }, '重置学习进度失败'),
+  getKnowledgeSession: ({ deckId, newLimit = 10 } = {}) => request(`/knowledge/session?${new URLSearchParams({
+    newLimit, ...(deckId ? { deckId } : {}),
+  })}`),
+  postKnowledgeReviews: (reviews) => request('/knowledge/reviews', { method: 'POST', body: JSON.stringify(reviews) }, '复习进度保存失败'),
   // Network proxy for syncing from Wikimedia
   getProxySettings: () => request('/settings/proxy'),
   putProxySettings: (body) => request('/settings/proxy', { method: 'PUT', body: JSON.stringify(body) }, '代理设置保存失败'),

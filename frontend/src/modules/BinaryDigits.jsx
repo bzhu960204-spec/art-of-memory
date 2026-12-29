@@ -3,11 +3,16 @@ import { usePersistentState } from '../hooks/usePersistentState'
 import { useTrainingSession, PHASES, TRAIN_MODES } from '../hooks/useTrainingSession'
 import { ModeToggle, OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
 import { GradedRows, MemorizeRows, RecallRows } from '../components/DigitSheet'
+import { LociReport, PalacePicker, RowLociBadges, RowLociRange } from '../components/palace/PalaceTraining'
+import { usePalaceRoute } from '../hooks/usePalaceRoute'
+import { attributeToLoci, gradedRowItems, lociNeeded } from '../utils/loci'
 import { scoreRows } from '../utils/scoring'
 
 const ROW_LENGTH = 30
 const GROUP = 3
 const BINARY_DIGIT = /^[01]$/
+// 6 bits = two 0-7 digits = one two-digit image of the number system
+const PER_LOCUS_OPTIONS = [3, 6, 9, 12].map(n => ({ value: n, label: `${n}位` }))
 // WMC 5-minute binary: 5 min memorize, 15 min recall, rows of 30 digits.
 // The sheet has more rows than anyone can finish so it never limits the score.
 const COMPETITION = { rows: 40, memorizeSeconds: 300, recallSeconds: 900 }
@@ -18,16 +23,20 @@ function generateRows(count) {
 }
 
 export default function BinaryDigits() {
-  const [config, setConfig] = usePersistentState('binaryDigits.config', { mode: TRAIN_MODES.PRACTICE, rows: 2, memorizeTime: 120 })
+  const [config, setConfig] = usePersistentState('binaryDigits.config',
+    { mode: TRAIN_MODES.PRACTICE, rows: 2, memorizeTime: 120, palaceId: null, perLocus: 6 })
   const [rows, setRows] = useState([])
   const [answers, setAnswers] = useState([])
   const session = useTrainingSession({ moduleType: 'BINARY', onRecallTimeout: () => submit() })
+  const palace = usePalaceRoute(config.palaceId)
   const isCompetition = config.mode === TRAIN_MODES.COMPETITION
+  const rowCount = isCompetition ? COMPETITION.rows : config.rows
+  const perLocus = config.perLocus
 
   const start = () => {
-    const count = isCompetition ? COMPETITION.rows : config.rows
-    setRows(generateRows(count))
-    setAnswers(new Array(count).fill(''))
+    palace.begin()
+    setRows(generateRows(rowCount))
+    setAnswers(new Array(rowCount).fill(''))
     session.start(isCompetition
       ? { memorizeSeconds: COMPETITION.memorizeSeconds, recallSeconds: COMPETITION.recallSeconds, mode: config.mode }
       : { memorizeSeconds: config.memorizeTime, mode: config.mode })
@@ -37,6 +46,10 @@ export default function BinaryDigits() {
     const graded = scoreRows(rows, answers)
     // In competition the sheet is deliberately oversized, so accuracy is measured on what was attempted
     const totalItems = session.mode === TRAIN_MODES.COMPETITION ? graded.attemptedItems : graded.totalItems
+    const lociReport = palace.route
+      ? attributeToLoci(gradedRowItems(rows, answers, graded.rows, { perLocus }), palace.route.loci)
+      : []
+    palace.record(lociReport)
     session.finish({
       accuracyRate: totalItems > 0 ? graded.correctItems / totalItems : 0,
       totalItems,
@@ -44,6 +57,7 @@ export default function BinaryDigits() {
       graded,
       expected: rows,
       answers,
+      lociReport,
     })
   }
 
@@ -72,6 +86,12 @@ export default function BinaryDigits() {
 
           <p className="text-xs text-gray-500">提示：每 {GROUP} 位一组，可以转换成 0–7 的数字，再用数字编码记忆。</p>
 
+          <PalacePicker palaces={palace.palaces} palaceId={config.palaceId}
+            onChange={palaceId => setConfig(c => ({ ...c, palaceId }))}
+            needed={lociNeeded(rowCount * ROW_LENGTH, perLocus)}
+            perLocus={{ label: '每个地点放', value: perLocus, options: PER_LOCUS_OPTIONS,
+              onChange: n => setConfig(c => ({ ...c, perLocus: n })) }} />
+
           <PrimaryButton onClick={start} className="w-full text-lg">开始训练</PrimaryButton>
         </div>
       </div>
@@ -83,8 +103,12 @@ export default function BinaryDigits() {
       <div className="flex flex-col items-center h-full p-6 overflow-auto">
         <div className="w-full max-w-3xl">
           <PhaseHeader title="记忆阶段" remaining={session.memorizeRemaining} actionLabel="记完了" onAction={session.enterRecall} />
-          <p className="text-xs text-gray-500 mb-3">点击某一行可以高亮，帮助定位当前进度。</p>
-          <MemorizeRows rows={rows} group={GROUP} />
+          <p className="text-xs text-gray-500 mb-3">
+            点击某一行可以高亮，帮助定位当前进度{palace.route ? `；每个地点放 ${perLocus} 位，高亮行下方列出这一行用到的地点` : ''}。
+          </p>
+          <MemorizeRows rows={rows} group={GROUP}
+            rowAside={palace.route ? (i) => <RowLociRange row={i} rowLength={ROW_LENGTH} perLocus={perLocus} /> : undefined}
+            rowDetail={palace.route ? (i) => <RowLociBadges route={palace.route} row={i} rowLength={ROW_LENGTH} perLocus={perLocus} /> : undefined} />
         </div>
       </div>
     )
@@ -123,6 +147,7 @@ export default function BinaryDigits() {
           { label: '全对行数', value: perfectRows, color: 'text-blue-400' },
           { label: '记忆用时', value: `${result.memorizeSeconds}s`, color: 'text-gray-200' },
         ]} />
+        <LociReport route={palace.route} report={result.lociReport} itemLabel="位" />
 
         <div className="w-full max-w-3xl mb-8">
           <GradedRows expected={result.expected} answers={result.answers} graded={graded} group={GROUP}

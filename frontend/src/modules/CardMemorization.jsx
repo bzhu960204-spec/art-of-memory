@@ -3,8 +3,11 @@ import { usePersistentState } from '../hooks/usePersistentState'
 import { useTrainingSession, PHASES, TRAIN_MODES } from '../hooks/useTrainingSession'
 import { ModeToggle, OptionGroup, PhaseHeader, PrimaryButton, StatCards } from '../components/TrainingUI'
 import { CardLabel, PlayingCard } from '../components/PlayingCard'
+import { LociReport, LocusBadge, PalacePicker } from '../components/palace/PalaceTraining'
 import { CARD_CODES } from '../constants/codeSystems'
+import { usePalaceRoute } from '../hooks/usePalaceRoute'
 import { CARD_KEYS, SUITS, dealDecks } from '../utils/cards'
+import { attributeToLoci, gradedRowItems, lociNeeded } from '../utils/loci'
 import { scoreCards } from '../utils/scoring'
 
 // WMC speed cards: one deck, at most 5 min to memorize (the memorization time is recorded), 5 min to recall
@@ -31,8 +34,14 @@ function minutesLabel(seconds) {
   return `${seconds / 60}分钟`
 }
 
+/** Loci needed when each group of cards goes on one locus (groups restart at every deck). */
+function cardLociNeeded(count, group) {
+  return count <= 52 ? lociNeeded(count, group) : (count / 52) * lociNeeded(52, group)
+}
+
 export default function CardMemorization() {
-  const [config, setConfig] = usePersistentState('cards.config', { mode: TRAIN_MODES.PRACTICE, count: 52, group: 1, memorizeTime: 300 })
+  const [config, setConfig] = usePersistentState('cards.config',
+    { mode: TRAIN_MODES.PRACTICE, count: 52, group: 1, memorizeTime: 300, palaceId: null })
   const [decks, setDecks] = useState([])
   const [groupIndex, setGroupIndex] = useState(0)
   const [answers, setAnswers] = useState([])
@@ -40,11 +49,13 @@ export default function CardMemorization() {
   const [images, setImages] = useState({})
   const [reviewState, setReviewState] = useState('idle')
   const session = useTrainingSession({ moduleType: 'CARDS', onRecallTimeout: () => submit() })
+  const palace = usePalaceRoute(config.palaceId)
   const isCompetition = config.mode === TRAIN_MODES.COMPETITION
   const group = config.group
   const groups = groupDecks(decks, group)
 
   const start = () => {
+    palace.begin()
     const dealt = dealDecks(isCompetition ? COMPETITION.count : config.count)
     setDecks(dealt)
     setAnswers(dealt.map(() => []))
@@ -80,6 +91,10 @@ export default function CardMemorization() {
   const submit = () => {
     const speed = session.mode === TRAIN_MODES.COMPETITION
     const graded = scoreCards(decks, answers, { speed })
+    const lociReport = palace.route
+      ? attributeToLoci(gradedRowItems(decks, answers, graded.decks, { perLocus: group, rowAligned: true }), palace.route.loci)
+      : []
+    palace.record(lociReport)
     session.finish({
       accuracyRate: graded.totalCards > 0 ? graded.correctCards / graded.totalCards : 0,
       totalItems: graded.totalCards,
@@ -87,6 +102,7 @@ export default function CardMemorization() {
       graded,
       decks,
       answers,
+      lociReport,
     })
   }
 
@@ -126,6 +142,9 @@ export default function CardMemorization() {
           <p className="text-xs text-gray-500">
             每次显示 2 或 3 张，对应“一个地点桩放 2 / 3 张牌”的记法。多副牌时按副计分：整副全对得满分，错 1 张得一半。
           </p>
+          <PalacePicker palaces={palace.palaces} palaceId={config.palaceId}
+            onChange={palaceId => setConfig(c => ({ ...c, palaceId }))}
+            needed={cardLociNeeded(isCompetition ? COMPETITION.count : config.count, group)} />
           <PrimaryButton onClick={start} className="w-full text-lg">开始训练</PrimaryButton>
         </div>
       </div>
@@ -152,6 +171,7 @@ export default function CardMemorization() {
         <div className="w-full max-w-md bg-gray-800 rounded-full h-2 mb-10">
           <div className="bg-cyan-500 h-2 rounded-full transition-all" style={{ width: `${(last / total) * 100}%` }} />
         </div>
+        {palace.route && <LocusBadge route={palace.route} index={groupIndex} className="mb-6 -mt-4 text-base" />}
 
         <div className="flex flex-wrap justify-center gap-4 mb-8" aria-label="当前的牌">
           {current.cards.map((key, i) => (
@@ -240,6 +260,7 @@ export default function CardMemorization() {
           { label: '正确率', value: `${Math.round(result.accuracyRate * 100)}%`, color: 'text-green-400' },
           { label: perfect ? '全对 · 记忆用时' : '记忆用时', value: `${result.memorizeSeconds}s`, color: perfect ? 'text-green-300' : 'text-gray-200' },
         ]} />
+        <LociReport route={palace.route} report={result.lociReport} itemLabel="张" />
 
         {graded.missed.length > 0 && (
           <div className="flex items-center gap-3 mb-6">

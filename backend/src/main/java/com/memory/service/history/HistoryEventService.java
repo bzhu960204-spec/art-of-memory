@@ -19,6 +19,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import static com.memory.dto.HistoryDtos.ALL_TOPICS;
+
 /** Training rounds, spaced-repetition review and user feedback on the history question bank. */
 @Service
 public class HistoryEventService {
@@ -50,8 +52,8 @@ public class HistoryEventService {
      * Falls back to learned events when not enough new ones match the filters.
      */
     @Transactional(readOnly = true)
-    public Round round(int count, Scope scope, String category, boolean exactDay) {
-        Predicate<HistoryEvent> filter = inScope(scope);
+    public Round round(int count, String topic, String category, boolean exactDay) {
+        Predicate<HistoryEvent> filter = inTopic(topic);
         if (category != null && !category.isBlank()) filter = filter.and(e -> category.equals(e.getCategory()));
         if (exactDay) filter = filter.and(e -> e.getDay() != null);
 
@@ -83,12 +85,11 @@ public class HistoryEventService {
         return new Round(picked.stream().map(EventView::of).toList(), includesLearned);
     }
 
-    static Predicate<HistoryEvent> inScope(Scope scope) {
-        return e -> switch (scope) {
-            case CHINA -> Boolean.TRUE.equals(e.getChina());
-            case WORLD -> !Boolean.TRUE.equals(e.getChina());
-            case ALL -> true;
-        };
+    /** Events of a learning topic; {@code ALL} or blank = every event. Unknown topics are rejected. */
+    static Predicate<HistoryEvent> inTopic(String topic) {
+        if (topic == null || topic.isBlank() || ALL_TOPICS.equals(topic)) return e -> true;
+        if (HistoryTopics.find(topic).isEmpty()) throw BusinessException.badRequest("未知的学习主题: " + topic);
+        return e -> e.hasTopic(topic);
     }
 
     /**
@@ -109,14 +110,16 @@ public class HistoryEventService {
                 .toList();
     }
 
-    /** Events due for review today, most overdue first. */
+    /** Events of the topic due for review today, most overdue first. */
     @Transactional(readOnly = true)
-    public List<EventView> due(int limit) {
-        List<String> ids = srsService.dueItems(MODULE, LocalDate.now(), limit);
+    public List<EventView> due(int limit, String topic) {
+        Predicate<HistoryEvent> filter = inTopic(topic);
+        List<String> ids = srsService.dueItems(MODULE, LocalDate.now(), Integer.MAX_VALUE);
         Map<String, HistoryEvent> events = repository.findByWikidataIdIn(ids).stream()
                 .filter(e -> e.getStatus() == HistoryEvent.Status.ACTIVE)
+                .filter(filter)
                 .collect(Collectors.toMap(HistoryEvent::getWikidataId, Function.identity()));
-        return ids.stream().filter(events::containsKey).map(id -> EventView.of(events.get(id))).toList();
+        return ids.stream().filter(events::containsKey).limit(limit).map(id -> EventView.of(events.get(id))).toList();
     }
 
     /** Schedules every answered event: correct / known = proficient, wrong = unknown. */
@@ -145,7 +148,8 @@ public class HistoryEventService {
      * wrongOnly keeps events whose last answer was wrong (the review card was reset to 0 repetitions).
      */
     @Transactional(readOnly = true)
-    public List<EventView> recent(int days, Scope scope, boolean includeKnown, boolean wrongOnly, int limit) {
+    public List<EventView> recent(int days, String topic, boolean includeKnown, boolean wrongOnly, int limit) {
+        Predicate<HistoryEvent> filter = inTopic(topic);
         LocalDateTime since = LocalDate.now().minusDays(days - 1L).atStartOfDay();
         List<SrsCard> cards = srsCards.findByModuleType(MODULE.name()).stream()
                 .filter(c -> c.learnedTime() != null && !c.learnedTime().isBefore(since))
@@ -154,7 +158,7 @@ public class HistoryEventService {
                 .sorted(Comparator.comparing(SrsCard::learnedTime).reversed())
                 .toList();
         Map<String, HistoryEvent> events = repository.findByWikidataIdIn(cards.stream().map(SrsCard::getItemKey).toList())
-                .stream().filter(e -> e.getStatus() == HistoryEvent.Status.ACTIVE).filter(inScope(scope))
+                .stream().filter(e -> e.getStatus() == HistoryEvent.Status.ACTIVE).filter(filter)
                 .collect(Collectors.toMap(HistoryEvent::getWikidataId, Function.identity()));
         return cards.stream().map(c -> events.get(c.getItemKey())).filter(Objects::nonNull)
                 .limit(limit).map(EventView::of).toList();
@@ -162,7 +166,8 @@ public class HistoryEventService {
 
     /** Browses the whole bank, including hidden events, so flags and learning progress can be corrected. */
     @Transactional(readOnly = true)
-    public LibraryPage library(LibraryFilter filter, Scope scope, String query, int page, int size) {
+    public LibraryPage library(LibraryFilter filter, String topic, String query, int page, int size) {
+        Predicate<HistoryEvent> inTopic = inTopic(topic);
         Map<String, SrsCard> cards = srsCards.findByModuleType(MODULE.name()).stream()
                 .collect(Collectors.toMap(SrsCard::getItemKey, Function.identity()));
         LocalDate today = LocalDate.now();
@@ -176,7 +181,7 @@ public class HistoryEventService {
             case UNIMPORTANT -> e -> e.getStatus() == HistoryEvent.Status.UNIMPORTANT;
             case WRONG -> e -> e.getStatus() == HistoryEvent.Status.WRONG;
         };
-        matches = matches.and(inScope(scope));
+        matches = matches.and(inTopic);
         if (!q.isEmpty()) {
             matches = matches.and(e -> e.getTitle().toLowerCase(Locale.ROOT).contains(q)
                     || (e.getDescription() != null && e.getDescription().toLowerCase(Locale.ROOT).contains(q))
@@ -213,14 +218,29 @@ public class HistoryEventService {
         return EventView.of(repository.save(event));
     }
 
+    /** Counts within the topic (learned / due count active events only), plus the size of every topic. */
     @Transactional(readOnly = true)
-    public Stats stats() {
-        long active = repository.countByStatus(HistoryEvent.Status.ACTIVE);
-        SrsService.SrsStats srs = srsService.stats(MODULE, LocalDate.now());
-        List<CategoryCount> categories = repository.countActiveByCategory().stream()
-                .map(row -> new CategoryCount((String) row[0], ((Number) row[1]).longValue()))
+    public Stats stats(String topic) {
+        Predicate<HistoryEvent> filter = inTopic(topic);
+        List<HistoryEvent> all = repository.findAll();
+        List<HistoryEvent> active = all.stream().filter(e -> e.getStatus() == HistoryEvent.Status.ACTIVE).toList();
+        List<HistoryEvent> inTopic = active.stream().filter(filter).toList();
+        long hidden = all.stream().filter(e -> e.getStatus() != HistoryEvent.Status.ACTIVE).filter(filter).count();
+
+        Set<String> ids = inTopic.stream().map(HistoryEvent::getWikidataId).collect(Collectors.toSet());
+        LocalDate today = LocalDate.now();
+        List<SrsCard> cards = srsCards.findByModuleType(MODULE.name()).stream().filter(c -> ids.contains(c.getItemKey())).toList();
+        long due = cards.stream().filter(c -> !c.getDueDate().isAfter(today)).count();
+
+        List<CategoryCount> categories = inTopic.stream()
+                .collect(Collectors.groupingBy(HistoryEvent::getCategory, Collectors.counting()))
+                .entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .map(en -> new CategoryCount(en.getKey(), en.getValue()))
                 .toList();
-        return new Stats(active, repository.countByStatusAndChinaTrue(HistoryEvent.Status.ACTIVE),
-                repository.count() - active, srs.learned(), srs.due(), categories);
+        List<TopicCount> topics = HistoryTopics.ALL.stream()
+                .map(t -> new TopicCount(t.key(), t.name(), t.description(), active.stream().filter(e -> e.hasTopic(t.key())).count()))
+                .toList();
+        return new Stats(inTopic.size(), hidden, cards.size(), due, categories, topics);
     }
 }
