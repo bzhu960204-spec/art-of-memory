@@ -40,6 +40,7 @@ public class SyncPairingService {
 
     private final PairedDeviceRepository devices;
     private final AppSettingRepository settings;
+    private final UsbBridgeService usb;
     private final int port;
     private final boolean lanApiAccess;
     private final SecureRandom random = new SecureRandom();
@@ -48,11 +49,12 @@ public class SyncPairingService {
 
     private Offer offer;
 
-    public SyncPairingService(PairedDeviceRepository devices, AppSettingRepository settings,
+    public SyncPairingService(PairedDeviceRepository devices, AppSettingRepository settings, UsbBridgeService usb,
                               @Value("${server.port:8080}") int port,
                               @Value("${app.lan-api-access:false}") boolean lanApiAccess) {
         this.devices = devices;
         this.settings = settings;
+        this.usb = usb;
         this.port = port;
         this.lanApiAccess = lanApiAccess;
     }
@@ -108,7 +110,8 @@ public class SyncPairingService {
         return new SyncOverview(desktopId(), desktopName(), lanAddresses(), port, lanApiAccess,
                 devices.findAllByOrderByPairedTimeDesc().stream()
                         .map(d -> new DeviceView(d.getId(), d.getName(), d.getPairedTime(), d.getLastSyncTime(), d.getLastAddress()))
-                        .toList());
+                        .toList(),
+                usb.status());
     }
 
     // ---- pairing ----
@@ -118,10 +121,13 @@ public class SyncPairingService {
         String code = String.format("%06d", random.nextInt(1_000_000));
         offer = new Offer(code, LocalDateTime.now().plusMinutes(CODE_MINUTES), 0);
         List<String> addresses = lanAddresses();
+        // 127.0.0.1 reaches this computer from a phone connected with USB (UsbBridgeService)
+        List<String> hosts = new ArrayList<>(addresses);
+        hosts.add("127.0.0.1");
         String url = "aom-sync://pair?v=" + SyncDtos.SYNC_FORMAT
                 + "&id=" + encode(desktopId())
                 + "&name=" + encode(desktopName())
-                + "&hosts=" + encode(String.join(",", addresses))
+                + "&hosts=" + encode(String.join(",", hosts))
                 + "&port=" + port
                 + "&code=" + code;
         return new PairingInfo(code, offer.expiresAt(), desktopId(), desktopName(), addresses, port, url);

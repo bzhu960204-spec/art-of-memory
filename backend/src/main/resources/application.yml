@@ -12,6 +12,10 @@ app:
   # Phones sync over the LAN (/api/sync, see SyncAccessFilter); every other API only answers this computer.
   # Set APP_LAN_API_ACCESS=true to use the web app from other devices on the network again.
   lan-api-access: ${APP_LAN_API_ACCESS:false}
+  # Sync over a USB cable (adb reverse) when the firewall blocks phones on the Wi-Fi; see UsbBridgeService.
+  # APP_ADB_PATH points at adb when it is not in the Android SDK folders or on the PATH.
+  usb-bridge: ${APP_USB_BRIDGE:true}
+  adb-path: ${APP_ADB_PATH:}
 
 spring:
   servlet:

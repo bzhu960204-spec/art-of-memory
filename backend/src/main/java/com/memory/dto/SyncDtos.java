@@ -6,6 +6,7 @@ import com.memory.dto.BackupDtos.ImageItem;
 import com.memory.dto.BackupDtos.ObjectItem;
 import com.memory.dto.BackupDtos.PaoItem;
 import com.memory.dto.BackupDtos.SectionCount;
+import com.memory.service.UsbBridgeService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
@@ -91,6 +92,7 @@ public final class SyncDtos {
 
     public record DeviceView(Long id, String name, LocalDateTime pairedTime, LocalDateTime lastSyncTime, String lastAddress) {}
 
+    /** @param usb phones connected with USB debugging, which sync through the cable (UsbBridgeService) */
     public record SyncOverview(String desktopId, String desktopName, List<String> addresses, int port, boolean lanApiAccess,
-                               List<DeviceView> devices) {}
+                               List<DeviceView> devices, UsbBridgeService.UsbStatus usb) {}
 }

@@ -9,7 +9,7 @@ import { phoneName } from './pairingUrl'
 /** Clocks further apart than this make "the later edit wins" unreliable; the sync page warns about it. */
 export const MAX_CLOCK_SKEW_SECONDS = 120
 const LONG_REQUEST = 120_000
-const NOT_FOUND = '找不到电脑：请确认手机和电脑连在同一个 Wi-Fi，电脑上的闪电记忆大师正在运行'
+const NOT_FOUND = '找不到电脑：请确认电脑上的闪电记忆大师正在运行，并且手机和电脑连在同一个 Wi-Fi；公司电脑的防火墙常会拦截 Wi-Fi，可以改用 USB 数据线连接（需打开 USB 调试）'
 
 const baseOf = (host, port) => `http://${host}:${port}`
 

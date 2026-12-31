@@ -116,6 +116,18 @@ describe('desktop sync', () => {
     expect((await getPairing(phone)).lastHost).toBe('192.168.1.77')
   })
 
+  it('reaches the computer through the USB cable when the Wi-Fi is blocked', async () => {
+    desktop.hosts = ['127.0.0.1']
+    await pairWithDesktop(phone, { ...OFFER, hosts: ['192.168.1.5', '127.0.0.1'] }, { request: desktop.request })
+    expect((await getPairing(phone)).lastHost).toBe('127.0.0.1')
+
+    // Paired over Wi-Fi earlier: the cable still works without pairing again
+    await phone.run("UPDATE app_meta SET value = json_set(value, '$.lastHost', '192.168.1.5', '$.hosts', json_array('192.168.1.5')) WHERE key = 'sync.desktop'")
+    await runSync(phone, { request: desktop.request, scan: false })
+
+    expect((await getPairing(phone)).lastHost).toBe('127.0.0.1')
+  })
+
   it('downloads the history question bank only when it changed', async () => {
     await pairWithDesktop(phone, OFFER, { request: desktop.request })
     desktop.bank = {

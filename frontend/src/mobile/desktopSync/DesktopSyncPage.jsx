@@ -6,6 +6,7 @@ import { feedback } from '../../platform/session'
 import { loadSettings, saveSettings } from '../settings'
 import { describeSync, MAX_CLOCK_SKEW_SECONDS, pairWithDesktop } from './engine'
 import { onSyncDone, syncNow } from './autoSync'
+import { USB_HOST } from './discovery'
 import { parseAddress, parsePairingUrl } from './pairingUrl'
 import { takePendingPairing } from './pendingPairing'
 import { clearPairing, getPairing } from './state'
@@ -130,7 +131,9 @@ export default function DesktopSyncPage() {
             <span className="text-2xl" aria-hidden="true">💻</span>
             <div className="flex-1 min-w-0">
               <p className="text-base font-semibold text-gray-100 truncate">{pairing.desktopName}</p>
-              <p className="text-xs text-gray-500">{pairing.lastHost}:{pairing.port}</p>
+              <p className="text-xs text-gray-500">
+                {pairing.lastHost === USB_HOST ? `通过 USB 数据线连接（端口 ${pairing.port}）` : `${pairing.lastHost}:${pairing.port}`}
+              </p>
             </div>
           </div>
           {pairing.revoked && (
@@ -169,14 +172,14 @@ export default function DesktopSyncPage() {
             <h2 className="text-base font-semibold text-gray-200">配对电脑</h2>
             <p className="text-sm text-gray-400">
               在电脑端打开「工具 → 手机同步」，点「生成配对二维码」，再用下面的按钮扫码。也可以直接用手机相机或微信扫码。
-              配对一次后，手机和电脑连在同一个 Wi-Fi 时就会自动同步。
+              配对一次后，手机和电脑连在同一个 Wi-Fi，或用 USB 数据线连着时，就会自动同步。
             </p>
             <button onClick={scan} disabled={Boolean(busy)} className={`${button} w-full py-3 bg-cyan-700 text-white active:bg-cyan-600`}>
               {busy === 'pair' ? '配对中…' : '📷 扫码配对'}
             </button>
           </div>
           <div className="space-y-2 rounded-xl border border-gray-800 p-4">
-            <p className="text-sm text-gray-400">扫不了码时，输入电脑页面上显示的地址和配对码：</p>
+            <p className="text-sm text-gray-400">扫不了码时，输入电脑页面上显示的地址和配对码（用 USB 数据线连接时地址填 127.0.0.1:8080）：</p>
             <input value={manual.address} onChange={e => setManual(m => ({ ...m, address: e.target.value }))}
               placeholder="电脑地址，例如 192.168.1.5:8080" inputMode="url" aria-label="电脑地址"
               className="w-full rounded-lg bg-gray-800 px-3 py-2 text-sm text-gray-100 placeholder-gray-500" />

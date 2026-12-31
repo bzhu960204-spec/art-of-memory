@@ -8,6 +8,55 @@ const FIREWALL_COMMAND = (port) =>
 
 const time = (t) => (t ? t.replace('T', ' ').slice(0, 16) : '—')
 
+const USB_STATES = {
+  device: null,
+  unauthorized: '请在手机上点「允许 USB 调试」',
+  offline: '连接中断，请重新插拔数据线',
+}
+
+/**
+ * Syncing through the USB cable (backend UsbBridgeService maps the phone's 127.0.0.1 to this computer with adb), the
+ * way around firewalls that block phones on the Wi-Fi.
+ */
+function UsbSection({ usb, port }) {
+  const devices = usb?.devices ?? []
+  return (
+    <section className="bg-gray-900 rounded-xl p-6 border border-gray-800 space-y-3 lg:col-span-2" aria-label="USB 数据线连接">
+      <h3 className="text-lg font-semibold text-gray-200">USB 数据线连接（Wi-Fi 被防火墙拦截时）</h3>
+      {usb && !usb.enabled && <p className="text-sm text-gray-500">已通过 APP_USB_BRIDGE=false 关闭。</p>}
+      {usb?.enabled && !usb.adbPath && (
+        <p className="text-sm text-amber-400">
+          没有找到 adb。请安装 Android SDK Platform-Tools，或用环境变量 APP_ADB_PATH 指向 adb.exe 后重启程序。
+        </p>
+      )}
+      {usb?.adbPath && (
+        devices.length === 0 ? (
+          <p className="text-sm text-gray-400">没有检测到用 USB 连接、并打开了 USB 调试的手机。</p>
+        ) : (
+          <ul className="divide-y divide-gray-800">
+            {devices.map(d => (
+              <li key={d.serial} className="py-2 flex items-center justify-between gap-3 text-sm">
+                <span className="text-gray-200">{d.model ?? d.serial}</span>
+                {d.forwarded
+                  ? <span className="text-green-400">✓ 已连通，手机打开 App 即可同步</span>
+                  : <span className="text-amber-400">{USB_STATES[d.state] ?? `状态：${d.state}`}</span>}
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      <ol className="text-sm text-gray-400 space-y-1 list-decimal pl-5">
+        <li>手机打开「设置 → 关于手机」，连续点「版本号」7 次，开启开发者选项。</li>
+        <li>在「开发者选项」中打开「USB 调试」，用数据线连接电脑，手机上弹出提示时选「允许」（可勾选「一律允许」）。</li>
+        <li>
+          这里显示「已连通」后，在手机 App 中扫码配对（二维码已包含 USB 地址），或手动输入地址 127.0.0.1:{port} 和配对码。
+          之后插着线打开 App 就会自动同步。
+        </li>
+      </ol>
+    </section>
+  )
+}
+
 function remaining(expiresAt, now) {
   const seconds = Math.max(0, Math.round((new Date(expiresAt) - now) / 1000))
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -35,12 +84,13 @@ export default function PhoneSync() {
     refresh().catch(() => {})
   }, [refresh])
 
-  // While the code is shown: count down, and watch for the phone that pairs with it
+  // Polls while the page is open: USB phones come and go; while a code is shown, count down and watch for the phone
+  // that pairs with it
   useEffect(() => {
-    if (!offer) return undefined
     const timer = setInterval(() => {
       setNow(Date.now())
       refresh().then(o => {
+        if (!offer) return
         const added = o.devices.find(d => !knownDevices.current.has(d.id) || d.pairedTime > offer.startedAt)
         if (added) {
           setOffer(null)
@@ -160,8 +210,10 @@ export default function PhoneSync() {
           </ul>
         </section>
 
+        <UsbSection usb={overview?.usb} port={overview?.port ?? 8080} />
+
         <section className="bg-gray-900 rounded-xl p-6 border border-gray-800 space-y-3 lg:col-span-2" aria-label="连接说明">
-          <h3 className="text-lg font-semibold text-gray-200">连不上时</h3>
+          <h3 className="text-lg font-semibold text-gray-200">Wi-Fi 连不上时</h3>
           <ul className="text-sm text-gray-400 space-y-2 list-disc pl-5">
             <li>
               手机和电脑要连在同一个 Wi-Fi（或同一个路由器）下。本机地址：
@@ -171,7 +223,10 @@ export default function PhoneSync() {
             </li>
             <li>同步时电脑上的程序要在运行（本页面能打开即可）。</li>
             <li>
-              Windows 第一次可能弹出防火墙提示，请选择「允许访问」。若之前点了拒绝，可以用管理员身份运行：
+              公司电脑连在「公用网络」时，防火墙通常只认公司下发的规则，手机经 Wi-Fi 连不进来，自己也改不了；这时请用上面的 USB 数据线方式。
+            </li>
+            <li>
+              有管理员权限且网络是「专用网络」时，也可以放行端口（Windows 弹出防火墙提示时选「允许访问」，或用管理员身份运行）：
               <div className="mt-1 flex items-center gap-2">
                 <code className="text-xs bg-gray-950 text-gray-300 px-2 py-1 rounded break-all">{FIREWALL_COMMAND(overview?.port ?? 8080)}</code>
                 <button onClick={copyCommand} className="text-xs text-cyan-400 hover:text-cyan-300 shrink-0">{copied ? '已复制' : '复制'}</button>

@@ -28,16 +28,19 @@ async function firstAnswer(request, hosts, port, desktopId, timeout) {
 }
 
 const subnetOf = (host) => (/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(host)?.[1] ?? null)
+/** Reaches the computer through the USB cable, mapped there with `adb reverse` (backend UsbBridgeService). */
+export const USB_HOST = '127.0.0.1'
 
 /**
- * Finds the paired computer on the network: the address that worked last time, then the addresses from pairing, then
- * every address of those /24 subnets (the computer got a new address from the router). Returns { host, hello } or null.
+ * Finds the paired computer: through the USB cable, the address that worked last time and the addresses from pairing
+ * (all at once), then every address of those /24 subnets (the computer got a new address from the router). Returns
+ * { host, hello } or null.
  */
 export async function findDesktop(pairing, { request, scan = true } = {}) {
-  const known = [...new Set([pairing.lastHost, ...(pairing.hosts ?? [])].filter(Boolean))]
+  const known = [...new Set([pairing.lastHost, ...(pairing.hosts ?? []), USB_HOST].filter(Boolean))]
   const direct = await firstAnswer(request, known, pairing.port, pairing.desktopId, HELLO_TIMEOUT)
   if (direct || !scan) return direct
-  const subnets = [...new Set(known.map(subnetOf).filter(Boolean))]
+  const subnets = [...new Set(known.filter(h => h !== USB_HOST).map(subnetOf).filter(Boolean))]
   const candidates = subnets.flatMap(net => Array.from({ length: 254 }, (_, i) => `${net}.${i + 1}`))
     .filter(host => !known.includes(host))
   for (let i = 0; i < candidates.length; i += SCAN_PARALLEL) {
